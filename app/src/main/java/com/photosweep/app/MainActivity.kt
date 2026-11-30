@@ -8,12 +8,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.util.Size
 import android.view.Gravity
@@ -28,12 +31,15 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.PopupMenu
 import android.widget.TextView
+import android.text.format.Formatter
+import android.webkit.MimeTypeMap
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -43,6 +49,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
 import java.security.MessageDigest
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.sqrt
@@ -69,6 +76,10 @@ class MainActivity : AppCompatActivity() {
     data class PhotoGroup(val photos: List<Photo>)
     data class Results(val duplicates: List<PhotoGroup>, val similar: List<PhotoGroup>)
     private data class Meta(val uri: Uri, val name: String, val date: Long, val modified: Long, val bytes: Long, val width: Int, val height: Int)
+    private sealed class FileRow {
+        data class Heading(val label: String, val section: Boolean) : FileRow()
+        data class Item(val file: ScannedFile, val newest: Boolean) : FileRow()
+    }
     private sealed class Row {
         data class Heading(val label: String, val section: Boolean) : Row()
         data class Cell(val photo: Photo, val recommended: Boolean) : Row()
@@ -88,13 +99,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var similarTabProgress: ProgressBar
     private lateinit var list: RecyclerView
     private lateinit var adapter: PhotoAdapter
+    private lateinit var fileAdapter: FileAdapter
+    private lateinit var categoryTabs: LinearLayout
+    private lateinit var introLabel: TextView
+    private lateinit var sectionMenuButton: ImageButton
+    private lateinit var languageMenuButton: ImageButton
+    private lateinit var grid: GridLayoutManager
     private val selected = linkedSetOf<Uri>()
+    private val selectedFiles = linkedSetOf<File>()
     private var photos: List<Photo> = emptyList()
     private var results = Results(emptyList(), emptyList())
     private var showingDuplicates = true
     private var pendingDelete = emptyList<Uri>()
     private var scanRun = 0
     private var pendingManualRefresh = false
+    private var showingFiles = false
+    private var fileGroups: List<DuplicateFileGroup> = emptyList()
+    private var indexedFileCount = 0
+    private var filesHaveBeenScanned = false
+    private var fileScanPendingPermission = false
+
+    companion object {
+        private const val STATE_SHOWING_FILES = "showing_files"
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
@@ -118,7 +145,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton(R.string.got_it, null)
                 .show()
         } else {
-            status.text = getString(R.string.delete_cancelled)
+            status.text = getString(if (showingFiles) R.string.files_delete_cancelled else R.string.delete_cancelled)
         }
         pendingDelete = emptyList()
         updateDeleteButton()
@@ -126,6 +153,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showingFiles = savedInstanceState?.getBoolean(STATE_SHOWING_FILES) ?: false
         window.decorView.layoutDirection = resources.configuration.layoutDirection
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -143,18 +171,32 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         }
         header.addView(title, FrameLayout.LayoutParams(-1, dp(48), Gravity.CENTER))
-        val languageButton = ImageButton(this).apply {
+        val headerActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        sectionMenuButton = ImageButton(this).apply {
             setImageResource(R.drawable.ic_menu)
-            contentDescription = getString(R.string.menu_content_description)
+            contentDescription = getString(R.string.section_menu_title)
             background = rounded(0xFFE2EEEA.toInt(), 12, 0)
             setPadding(dp(11), dp(11), dp(11), dp(11))
+            setOnClickListener { showSectionMenu(this) }
+        }
+        headerActions.addView(sectionMenuButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(6) })
+        languageMenuButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_language)
+            contentDescription = getString(R.string.language_icon_description)
+            background = rounded(0xFFE2EEEA.toInt(), 12, 0)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { showLanguageMenu(this) }
         }
-        header.addView(languageButton, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        headerActions.addView(languageMenuButton, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(headerActions, FrameLayout.LayoutParams(-2, dp(48), Gravity.LEFT or Gravity.CENTER_VERTICAL))
         page.addView(header, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(2) })
-        page.addView(text(getString(R.string.intro), 14, false).apply {
+        introLabel = text(getString(R.string.intro), 14, false).apply {
             setTextColor(supporting); setPadding(0, dp(3), 0, dp(10)); setLineSpacing(dp(2).toFloat(), 1f)
-        })
+        }
+        page.addView(introLabel)
         status = text(getString(R.string.status_start), 13, false).apply {
             setTextColor(supporting); setPadding(dp(14), dp(11), dp(14), dp(11)); setLineSpacing(dp(2).toFloat(), 1f)
             background = rounded(0xFFE2EEEA.toInt(), 12, 0)
@@ -171,10 +213,10 @@ class MainActivity : AppCompatActivity() {
             text = getString(R.string.scan_gallery)
             styleButton(this, brandGreen, 0xFFFFFFFF.toInt())
             // Keep the gallery action visually distinct from the neutral category tabs.
-            setOnClickListener { ensurePermission(manual = true) }
+            setOnClickListener { scanCurrentSection(manual = true) }
         }
         page.addView(scanButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12); bottomMargin = dp(10) })
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        categoryTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         duplicateTab = Button(this).apply { styleButton(this, 0xFFD6D8D7.toInt(), ink); setOnClickListener { showingDuplicates = true; render() } }
         similarTab = Button(this).apply { styleButton(this, 0xFFD6D8D7.toInt(), ink); setOnClickListener { showingDuplicates = false; render() } }
         val duplicateTabFrame = FrameLayout(this)
@@ -183,16 +225,17 @@ class MainActivity : AppCompatActivity() {
         val similarTabFrame = FrameLayout(this)
         similarTabFrame.addView(similarTab, FrameLayout.LayoutParams(-1, -1))
         similarTabProgress = createTabProgress().also { similarTabFrame.addView(it, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_VERTICAL or Gravity.LEFT).apply { leftMargin = dp(12) }) }
-        tabs.addView(duplicateTabFrame, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-        tabs.addView(similarTabFrame, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
-        page.addView(tabs, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        categoryTabs.addView(duplicateTabFrame, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        categoryTabs.addView(similarTabFrame, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        page.addView(categoryTabs, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
 
         list = RecyclerView(this).apply { setBackgroundColor(pageColor); itemAnimator = null; clipToPadding = false; setPadding(0, dp(2), 0, dp(4)) }
         adapter = PhotoAdapter()
+        fileAdapter = FileAdapter()
         list.adapter = adapter
-        val grid = GridLayoutManager(this, 2)
+        grid = GridLayoutManager(this, 2)
         grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-            override fun getSpanSize(position: Int): Int = if (adapter.rows.getOrNull(position) is Row.Heading) 2 else 1
+            override fun getSpanSize(position: Int): Int = if (!showingFiles && adapter.rows.getOrNull(position) is Row.Heading) 2 else 1
         }
         list.layoutManager = grid
         page.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -227,13 +270,28 @@ class MainActivity : AppCompatActivity() {
             background = rounded(0xFFB3261D.toInt(), 14, 0)
             backgroundTintList = deleteColors
             setPadding(dp(18), dp(8), dp(18), dp(8))
-            setOnClickListener { requestDelete() }
+            setOnClickListener { if (showingFiles) requestDeleteFiles() else requestDelete() }
         }
         footer.addView(deleteButton, LinearLayout.LayoutParams(-1, -2))
         page.addView(footer)
         setContentView(page)
-        render()
-        ensurePermission()
+        if (showingFiles) {
+            categoryTabs.visibility = View.GONE
+            introLabel.setText(R.string.files_intro)
+            scanButton.setText(R.string.files_scan_button)
+            list.adapter = fileAdapter
+            grid.spanCount = 1
+            renderFiles()
+            ensureFilesAccess()
+        } else {
+            render()
+            ensurePermission()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_SHOWING_FILES, showingFiles)
+        super.onSaveInstanceState(outState)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -265,6 +323,223 @@ class MainActivity : AppCompatActivity() {
             true
         }
         popup.show()
+    }
+
+    private fun showSectionMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, 1, 0, getString(R.string.section_photos)).isCheckable = true
+        popup.menu.add(0, 2, 1, getString(R.string.section_files)).isCheckable = true
+        popup.menu.setGroupCheckable(0, true, true)
+        popup.menu.findItem(if (showingFiles) 2 else 1).isChecked = true
+        popup.setOnMenuItemClickListener { item ->
+            switchSection(showFiles = item.itemId == 2)
+            true
+        }
+        popup.show()
+    }
+
+    private fun switchSection(showFiles: Boolean) {
+        if (showingFiles == showFiles) return
+        showingFiles = showFiles
+        showingDuplicates = true
+        selected.clear()
+        selectedFiles.clear()
+        categoryTabs.visibility = if (showFiles) View.GONE else View.VISIBLE
+        introLabel.setText(if (showFiles) R.string.files_intro else R.string.intro)
+        scanButton.setText(if (showFiles) R.string.files_scan_button else R.string.scan_gallery)
+        list.adapter = if (showFiles) fileAdapter else adapter
+        grid.spanCount = if (showFiles) 1 else 2
+        if (showFiles) {
+            renderFiles()
+            if (!filesHaveBeenScanned) ensureFilesAccess()
+        } else {
+            render()
+        }
+        updateDeleteButton()
+    }
+
+    private fun scanCurrentSection(manual: Boolean) {
+        if (showingFiles) ensureFilesAccess(manual) else ensurePermission(manual)
+    }
+
+    private fun ensureFilesAccess(manual: Boolean = false) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
+            if (!filesHaveBeenScanned || manual) scanFiles(manual)
+            return
+        }
+        status.text = getString(R.string.files_access_status)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.files_access_title)
+            .setMessage(R.string.files_access_message)
+            .setPositiveButton(R.string.files_access_action) { _, _ ->
+                fileScanPendingPermission = true
+                val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            }
+            .setNegativeButton(R.string.later, null)
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (fileScanPendingPermission && showingFiles && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            fileScanPendingPermission = false
+            if (Environment.isExternalStorageManager()) scanFiles(manual = false)
+        }
+    }
+
+    private fun scanFiles(manual: Boolean) {
+        if (!scanButton.isEnabled) return
+        val run = ++scanRun
+        selectedFiles.clear()
+        updateDeleteButton()
+        scanButton.isEnabled = false
+        setScanning(true)
+        startScanNotification()
+        status.text = getString(R.string.files_listing_status)
+        scanProgress.isIndeterminate = true
+        updateScanNotification(0, 0, isFiles = true)
+        scanControl.execute {
+            try {
+                val roots = getSystemService(StorageManager::class.java).storageVolumes
+                    .mapNotNull { it.directory }
+                    .filter { it.isDirectory }
+                    .distinctBy { it.absolutePath }
+                    .ifEmpty { listOf(Environment.getExternalStorageDirectory()) }
+                val result = DuplicateFileScanner.scan(roots) { done, total ->
+                    runOnUiThread {
+                        if (run == scanRun) {
+                            status.text = getString(R.string.files_hashing_status, done, total)
+                            scanProgress.isIndeterminate = false
+                            scanProgress.max = total.coerceAtLeast(1)
+                            scanProgress.progress = done
+                            updateScanNotification(done, total, isFiles = true)
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (run != scanRun) return@runOnUiThread
+                    fileGroups = result.groups
+                    indexedFileCount = result.indexedFileCount
+                    filesHaveBeenScanned = true
+                    scanButton.isEnabled = true
+                    setScanning(false)
+                    stopScanNotification()
+                    val summary = getString(R.string.files_scan_summary, indexedFileCount, fileGroups.size)
+                    status.text = summary
+                    renderFiles()
+                    if (manual) {
+                        val title = when {
+                            indexedFileCount == 0 -> getString(R.string.files_empty_title)
+                            fileGroups.isEmpty() -> getString(R.string.files_no_duplicates_title)
+                            else -> getString(R.string.refresh_complete_title)
+                        }
+                        val message = when {
+                            indexedFileCount == 0 -> getString(R.string.files_empty_message)
+                            fileGroups.isEmpty() -> getString(R.string.files_no_duplicates_message, indexedFileCount)
+                            else -> summary
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle(title)
+                            .setMessage(message)
+                            .setPositiveButton(R.string.okay, null)
+                            .show()
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (run == scanRun) {
+                        scanButton.isEnabled = true
+                        setScanning(false)
+                        stopScanNotification()
+                        scanProgress.visibility = View.GONE
+                        status.text = getString(R.string.files_scan_failed)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderFiles() {
+        val rows = ArrayList<FileRow>()
+        rows.add(FileRow.Heading(getString(R.string.files_section_title, fileGroups.size), true))
+        rows.add(FileRow.Heading(getString(R.string.files_section_explanation), true))
+        fileGroups.forEachIndexed { index, group ->
+            rows.add(FileRow.Heading(getString(R.string.files_group_title, index + 1, group.files.size), false))
+            group.files.forEachIndexed { fileIndex, file -> rows.add(FileRow.Item(file, newest = fileIndex == 0)) }
+        }
+        if (fileGroups.isEmpty()) {
+            val message = if (filesHaveBeenScanned) R.string.files_none_in_category else R.string.files_not_scanned
+            rows.add(FileRow.Heading(getString(message), true))
+        }
+        fileAdapter.setRows(rows)
+        updateDeleteButton()
+    }
+
+    private fun requestDeleteFiles() {
+        val targets = selectedFiles.toList()
+        if (targets.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.files_delete_confirm_title)
+            .setMessage(getString(R.string.files_delete_confirm_message, targets.size))
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(R.string.files_delete_confirm_action) { _, _ -> deleteFiles(targets) }
+            .show()
+    }
+
+    private fun deleteFiles(targets: List<File>) {
+        scanButton.isEnabled = false
+        scanProgress.isIndeterminate = true
+        setScanning(true)
+        scanControl.execute {
+            val deletedFiles = targets.filter { it.delete() }
+            val deleted = deletedFiles.size
+            runOnUiThread {
+                scanButton.isEnabled = true
+                setScanning(false)
+                if (deleted > 0) {
+                    val deletedSet = deletedFiles.toSet()
+                    fileGroups = fileGroups.mapNotNull { group ->
+                        val remaining = group.files.filterNot { deletedSet.contains(it.file) }
+                        if (remaining.size > 1) DuplicateFileGroup(remaining) else null
+                    }.sortedByDescending { it.files.first().modifiedAtMillis }
+                    indexedFileCount = (indexedFileCount - deleted).coerceAtLeast(0)
+                    selectedFiles.removeAll(deletedSet)
+                    status.text = getString(R.string.files_delete_success_status)
+                    renderFiles()
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.files_delete_success_title)
+                        .setMessage(getString(R.string.files_delete_success_message, deleted))
+                        .setPositiveButton(R.string.got_it, null)
+                        .show()
+                }
+                if (deleted < targets.size) {
+                    status.text = getString(R.string.files_delete_failed, targets.size - deleted)
+                    renderFiles()
+                }
+            }
+        }
+    }
+
+    private fun openFile(file: ScannedFile) {
+        val extension = file.file.extension.lowercase()
+        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "*/*"
+        val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.fileprovider", file.file) }.getOrNull()
+        if (uri == null) {
+            status.text = getString(R.string.files_open_error)
+            return
+        }
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(viewIntent)
+        } catch (_: ActivityNotFoundException) {
+            status.text = getString(R.string.files_open_error)
+        }
     }
 
     private fun rounded(color: Int, radiusDp: Int, strokeColor: Int, strokeDp: Int = 1): GradientDrawable =
@@ -648,19 +923,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun setScanning(scanning: Boolean) {
         scanProgress.visibility = if (scanning) View.VISIBLE else View.GONE
-        duplicateTabProgress.visibility = if (scanning) View.VISIBLE else View.GONE
-        similarTabProgress.visibility = if (scanning) View.VISIBLE else View.GONE
+        duplicateTabProgress.visibility = if (scanning && !showingFiles) View.VISIBLE else View.GONE
+        similarTabProgress.visibility = if (scanning && !showingFiles) View.VISIBLE else View.GONE
+        sectionMenuButton.isEnabled = !scanning
+        languageMenuButton.isEnabled = !scanning
     }
 
     private fun startScanNotification() {
         ContextCompat.startForegroundService(this, Intent(this, GalleryScanService::class.java))
     }
 
-    private fun updateScanNotification(done: Int, total: Int) {
+    private fun updateScanNotification(done: Int, total: Int, isFiles: Boolean = false) {
         val intent = Intent(this, GalleryScanService::class.java).apply {
             action = GalleryScanService.ACTION_PROGRESS
             putExtra(GalleryScanService.EXTRA_DONE, done)
             putExtra(GalleryScanService.EXTRA_TOTAL, total)
+            putExtra(GalleryScanService.EXTRA_IS_FILES, isFiles)
         }
         startService(intent)
     }
@@ -672,6 +950,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateDeleteButton() {
         if (!::deleteButton.isInitialized) return
+        if (showingFiles) {
+            deleteButton.text = getString(R.string.files_delete_selected, selectedFiles.size)
+            deleteButton.isEnabled = selectedFiles.isNotEmpty()
+            selectionLabel.text = if (selectedFiles.isEmpty()) {
+                getString(R.string.files_selection_none)
+            } else {
+                getString(R.string.files_selection_count, selectedFiles.size)
+            }
+            return
+        }
         deleteButton.text = getString(R.string.delete_selected, selected.size)
         deleteButton.isEnabled = selected.isNotEmpty()
         selectionLabel.text = if (selected.isEmpty()) {
@@ -729,6 +1017,119 @@ class MainActivity : AppCompatActivity() {
         imagePool.execute {
             val bitmap = runCatching { contentResolver.loadThumbnail(photo.uri, Size(1600, 1600), null) }.getOrNull()
             if (bitmap != null) runOnUiThread { if (!isFinishing && dialog.isShowing) preview.setImageBitmap(bitmap) }
+        }
+    }
+
+    private inner class FileAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        private var rows: List<FileRow> = emptyList()
+
+        fun setRows(value: List<FileRow>) {
+            rows = value
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount(): Int = rows.size
+        override fun getItemViewType(position: Int): Int = if (rows[position] is FileRow.Heading) 0 else 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            if (viewType == 0) {
+                val heading = text("", 14, true).apply {
+                    setTextColor(ink)
+                    setPadding(dp(11), dp(10), dp(11), dp(8))
+                }
+                return FileHeadingHolder(heading)
+            }
+
+            val card = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(9), dp(8), dp(9))
+                background = rounded(0xFFFFFFFF.toInt(), 14, 0xFFE1E7E4.toInt())
+                layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                }
+            }
+            val check = CheckBox(this@MainActivity).apply {
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+                buttonTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(brandGreen, 0xFF59645F.toInt())
+                )
+            }
+            val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            val name = text("", 14, true).apply { setTextColor(ink); maxLines = 2 }
+            val newest = TextView(this@MainActivity).apply {
+                text = getString(R.string.files_newest_badge)
+                textSize = 11f
+                setTextColor(brandGreen)
+                background = rounded(0xFFDCEFE8.toInt(), 8, 0)
+                setPadding(dp(7), dp(3), dp(7), dp(3))
+                visibility = View.GONE
+            }
+            val metadata = text("", 11, false).apply { setTextColor(supporting); maxLines = 2 }
+            details.addView(name)
+            details.addView(newest, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+            details.addView(metadata, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            card.addView(check, LinearLayout.LayoutParams(dp(42), -2))
+            card.addView(details, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
+            val open = Button(this@MainActivity).apply {
+                text = getString(R.string.files_open)
+                styleButton(this, 0xFFE2EEEA.toInt(), ink)
+                minWidth = dp(64)
+                minHeight = dp(42)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+            }
+            card.addView(open, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+            return FileItemHolder(card, check, name, newest, metadata, open)
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = rows[position]) {
+                is FileRow.Heading -> (holder as FileHeadingHolder).bind(row)
+                is FileRow.Item -> (holder as FileItemHolder).bind(row)
+            }
+        }
+
+        inner class FileHeadingHolder(private val label: TextView) : RecyclerView.ViewHolder(label) {
+            fun bind(row: FileRow.Heading) {
+                label.text = row.label
+                label.textSize = if (row.section) 14f else 15f
+                label.background = if (row.section) rounded(0xFFE2EEEA.toInt(), 12, 0) else rounded(pageColor, 10, 0)
+            }
+        }
+
+        inner class FileItemHolder(
+            view: View,
+            private val check: CheckBox,
+            private val name: TextView,
+            private val newest: TextView,
+            private val metadata: TextView,
+            private val open: Button
+        ) : RecyclerView.ViewHolder(view) {
+            fun bind(row: FileRow.Item) {
+                val scanned = row.file
+                name.text = scanned.name
+                newest.visibility = if (row.newest) View.VISIBLE else View.GONE
+                val locale = resources.configuration.locales[0]
+                val date = if (scanned.modifiedAtMillis > 0) {
+                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale)
+                        .format(Date(scanned.modifiedAtMillis))
+                } else getString(R.string.files_unknown_date)
+                metadata.text = getString(
+                    R.string.files_size_detail,
+                    Formatter.formatShortFileSize(this@MainActivity, scanned.sizeBytes),
+                    date,
+                    scanned.file.parentFile?.name ?: ""
+                )
+                check.setOnCheckedChangeListener(null)
+                check.isChecked = selectedFiles.contains(scanned.file)
+                check.setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedFiles.add(scanned.file) else selectedFiles.remove(scanned.file)
+                    updateDeleteButton()
+                }
+                open.setOnClickListener { openFile(scanned) }
+                itemView.setOnClickListener { openFile(scanned) }
+            }
         }
     }
 

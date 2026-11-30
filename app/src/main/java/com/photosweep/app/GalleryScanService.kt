@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 
-/** Keeps Android's process priority elevated while a user-requested gallery scan runs. */
+/** Keeps Android's process priority elevated while a user-requested storage scan runs. */
 class GalleryScanService : Service() {
     override fun onCreate() {
         super.onCreate()
@@ -29,7 +29,11 @@ class GalleryScanService : Service() {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
-            ACTION_PROGRESS -> updateProgress(intent.getIntExtra(EXTRA_DONE, 0), intent.getIntExtra(EXTRA_TOTAL, 0))
+            ACTION_PROGRESS -> updateProgress(
+                intent.getIntExtra(EXTRA_DONE, 0),
+                intent.getIntExtra(EXTRA_TOTAL, 0),
+                intent.getBooleanExtra(EXTRA_IS_FILES, false)
+            )
             else -> startForegroundScan()
         }
         return START_NOT_STICKY
@@ -40,9 +44,14 @@ class GalleryScanService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(localizedContext.getString(R.string.notification_preparing), 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
-    private fun updateProgress(done: Int, total: Int) {
+    private fun updateProgress(done: Int, total: Int, isFiles: Boolean) {
         val localizedContext = AppLocale.wrap(this)
-        val text = if (total > 0) localizedContext.getString(R.string.notification_scanning, done, total) else localizedContext.getString(R.string.notification_listing)
+        val text = when {
+            total > 0 && isFiles -> localizedContext.getString(R.string.files_hashing_status, done, total)
+            total > 0 -> localizedContext.getString(R.string.notification_scanning, done, total)
+            isFiles -> localizedContext.getString(R.string.files_listing_status)
+            else -> localizedContext.getString(R.string.notification_listing)
+        }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text, done, total))
     }
 
@@ -71,6 +80,7 @@ class GalleryScanService : Service() {
         const val ACTION_STOP = "com.photosweep.app.action.STOP_SCAN_NOTIFICATION"
         const val EXTRA_DONE = "done"
         const val EXTRA_TOTAL = "total"
+        const val EXTRA_IS_FILES = "is_files"
         private const val CHANNEL_ID = "gallery_scan"
         private const val NOTIFICATION_ID = 2401
     }

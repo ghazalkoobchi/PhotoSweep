@@ -1,0 +1,4 @@
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="shared_storage" path="." />
+    <root-path name="mounted_storage_volumes" path="storage/" />
+</paths>
