@@ -11,7 +11,7 @@ object AppLocale {
 
     fun language(context: Context): String =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .getString(LANGUAGE_KEY, "fa") ?: "fa"
+            .getString(LANGUAGE_KEY, "en") ?: "en"
 
     fun saveLanguage(context: Context, language: String) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)

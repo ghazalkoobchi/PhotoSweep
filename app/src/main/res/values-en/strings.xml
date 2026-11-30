@@ -4,6 +4,7 @@
     <string name="language_menu_title">App language</string>
     <string name="language_persian">فارسی</string>
     <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
     <string name="intro">Find duplicate photos and similar shots, then choose what to remove.</string>
     <string name="status_start">To get started, allow photo access and scan your gallery.</string>
     <string name="scan_gallery">Scan / refresh gallery</string>

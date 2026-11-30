@@ -243,11 +243,21 @@ class MainActivity : AppCompatActivity() {
         popup.menu.add(2, 0, 0, getString(R.string.language_menu_title)).isEnabled = false
         popup.menu.add(0, 1, 1, getString(R.string.language_persian)).isCheckable = true
         popup.menu.add(0, 2, 2, getString(R.string.language_english)).isCheckable = true
+        popup.menu.add(0, 3, 3, getString(R.string.language_spanish)).isCheckable = true
         popup.menu.setGroupCheckable(0, true, true)
         val currentLanguage = AppLocale.language(this)
-        popup.menu.findItem(if (currentLanguage == "fa") 1 else 2).isChecked = true
+        val selectedItem = when (currentLanguage) {
+            "fa" -> 1
+            "es" -> 3
+            else -> 2
+        }
+        popup.menu.findItem(selectedItem).isChecked = true
         popup.setOnMenuItemClickListener { item ->
-            val language = if (item.itemId == 1) "fa" else "en"
+            val language = when (item.itemId) {
+                1 -> "fa"
+                3 -> "es"
+                else -> "en"
+            }
             if (language != currentLanguage) {
                 AppLocale.saveLanguage(this, language)
                 recreate()
