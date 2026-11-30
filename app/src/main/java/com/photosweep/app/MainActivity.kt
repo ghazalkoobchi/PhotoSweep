@@ -31,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -295,6 +296,7 @@ class MainActivity : AppCompatActivity() {
         updateDeleteButton()
         scanButton.isEnabled = false
         setScanning(true)
+        startScanNotification()
         status.text = "در حال فهرست‌کردن عکس‌های گالری…"
         scanProgress.isIndeterminate = true
         scanControl.execute {
@@ -322,6 +324,7 @@ class MainActivity : AppCompatActivity() {
                             if (run == scanRun) {
                                 status.text = "در حال بررسی عکس‌های گالری: $current از ${metadata.size}"
                                 scanProgress.progress = current
+                                updateScanNotification(current, metadata.size)
                             }
                         }
                     }
@@ -334,6 +337,7 @@ class MainActivity : AppCompatActivity() {
                     results = grouped
                     scanButton.isEnabled = true
                     setScanning(false)
+                    stopScanNotification()
                     val groupedPhotoCount = (grouped.duplicates + grouped.similar).flatMap { it.photos }.map { it.uri }.toSet().size
                     val ungroupedCount = (fresh.size - groupedPhotoCount).coerceAtLeast(0)
                     val unreadCount = (metadata.size - fresh.size).coerceAtLeast(0)
@@ -370,6 +374,7 @@ class MainActivity : AppCompatActivity() {
                     if (run == scanRun) {
                         scanButton.isEnabled = true
                         setScanning(false)
+                        stopScanNotification()
                         scanProgress.visibility = View.GONE
                         status.text = "بررسی کامل نشد: ${error.localizedMessage ?: "خطای دسترسی به گالری"}"
                     }
@@ -598,6 +603,24 @@ class MainActivity : AppCompatActivity() {
         similarTabProgress.visibility = if (scanning) View.VISIBLE else View.GONE
     }
 
+    private fun startScanNotification() {
+        ContextCompat.startForegroundService(this, Intent(this, GalleryScanService::class.java))
+    }
+
+    private fun updateScanNotification(done: Int, total: Int) {
+        val intent = Intent(this, GalleryScanService::class.java).apply {
+            action = GalleryScanService.ACTION_PROGRESS
+            putExtra(GalleryScanService.EXTRA_DONE, done)
+            putExtra(GalleryScanService.EXTRA_TOTAL, total)
+        }
+        startService(intent)
+    }
+
+    private fun stopScanNotification() {
+        val intent = Intent(this, GalleryScanService::class.java).setAction(GalleryScanService.ACTION_STOP)
+        startService(intent)
+    }
+
     private fun updateDeleteButton() {
         if (!::deleteButton.isInitialized) return
         deleteButton.text = "حذف انتخاب‌شده‌ها (${selected.size})"
@@ -787,8 +810,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        scanControl.shutdownNow()
-        scanPool.shutdownNow()
         imagePool.shutdownNow()
     }
 }
