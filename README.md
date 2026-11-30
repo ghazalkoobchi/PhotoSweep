@@ -72,7 +72,7 @@ The Actions artifact is a **debug APK for testing**, not a Play Store release. A
 
 ## Versioning and signing
 
-The current app version is **1.5** (`versionCode` **6**). Android accepts an in-place update only when the package ID matches, the signing certificate matches, and the new `versionCode` is higher.
+The current app version is **1.6** (`versionCode` **7**). Android accepts an in-place update only when the package ID matches, the signing certificate matches, and the new `versionCode` is higher.
 
 The workflow accepts `ANDROID_KEYSTORE_BASE64` as a GitHub Actions repository secret to reuse a signing keystore for debug builds. Without that secret, each clean runner creates a temporary debug key; APKs built on different runs may not install as updates over one another. Never commit a keystore, upload it as an Actions artifact, or store it in an Actions cache.
 

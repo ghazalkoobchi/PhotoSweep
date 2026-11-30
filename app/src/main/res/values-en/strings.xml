@@ -57,6 +57,12 @@
     <string name="section_menu_title">App section</string>
     <string name="section_photos">Photos</string>
     <string name="section_files">Files</string>
+    <string name="account_title">Account</string>
+    <string name="account_guest_label">Guest • not signed in</string>
+    <string name="account_google_action">Sign in or create a Google account</string>
+    <string name="account_google_title">Google sign-in</string>
+    <string name="account_setup_required_message">Google sign-in and monthly quota sync will be available after Firebase is configured for Duplio.</string>
+    <string name="account_avatar_description">Account profile</string>
     <string name="language_icon_description">Change language</string>
     <string name="files_intro">Find duplicate documents and downloads, then choose what to remove.</string>
     <string name="files_access_status">Allow “Manage all files” access to scan files.</string>

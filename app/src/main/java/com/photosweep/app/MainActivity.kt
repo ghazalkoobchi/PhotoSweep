@@ -11,6 +11,8 @@ import android.content.res.ColorStateList
 import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -186,7 +188,7 @@ class MainActivity : AppCompatActivity() {
             contentDescription = getString(R.string.section_menu_title)
             background = rounded(0xFFE2EEEA.toInt(), 12, 0)
             setPadding(dp(11), dp(11), dp(11), dp(11))
-            setOnClickListener { showSectionMenu(this) }
+            setOnClickListener { showSectionMenu() }
         }
         headerActions.addView(sectionMenuButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(6) })
         languageMenuButton = ImageButton(this).apply {
@@ -363,17 +365,118 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
-    private fun showSectionMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, getString(R.string.section_photos)).isCheckable = true
-        popup.menu.add(0, 2, 1, getString(R.string.section_files)).isCheckable = true
-        popup.menu.setGroupCheckable(0, true, true)
-        popup.menu.findItem(if (showingFiles) 2 else 1).isChecked = true
-        popup.setOnMenuItemClickListener { item ->
-            switchSection(showFiles = item.itemId == 2)
-            true
+    private fun showSectionMenu() {
+        val drawer = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = resources.configuration.layoutDirection
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(18), dp(28), dp(18), dp(18))
         }
-        popup.show()
+
+        panel.addView(text(getString(R.string.app_name), 26, true).apply {
+            setTextColor(ink)
+            setPadding(dp(8), dp(4), dp(8), dp(24))
+        })
+
+        addDrawerItem(panel, R.drawable.ic_drawer_photos, R.string.section_photos, !showingFiles) {
+            drawer.dismiss()
+            switchSection(showFiles = false)
+        }
+        addDrawerItem(panel, R.drawable.ic_drawer_files, R.string.section_files, showingFiles) {
+            drawer.dismiss()
+            switchSection(showFiles = true)
+        }
+
+        panel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+
+        val divider = View(this).apply { setBackgroundColor(0xFFE2E8E5.toInt()) }
+        panel.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(14) })
+
+        val profileRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(10), dp(8), dp(12))
+        }
+        val avatar = FrameLayout(this).apply {
+            background = rounded(0xFFE2EEEA.toInt(), 28, 0)
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_account)
+                setColorFilter(brandGreen)
+                contentDescription = getString(R.string.account_avatar_description)
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+            }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
+        }
+        profileRow.addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val profileText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        profileText.addView(text(getString(R.string.account_title), 15, true).apply { setTextColor(ink) })
+        profileText.addView(text(getString(R.string.account_guest_label), 12, false).apply {
+            setTextColor(supporting)
+            setPadding(0, dp(3), 0, 0)
+        })
+        profileRow.addView(profileText, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+        panel.addView(profileRow)
+
+        val accountButton = Button(this).apply {
+            text = getString(R.string.account_google_action)
+            styleButton(this, brandGreen, Color.WHITE)
+            setOnClickListener {
+                drawer.dismiss()
+                showAccountSetupMessage()
+            }
+        }
+        panel.addView(accountButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(4)
+            bottomMargin = dp(8)
+        })
+
+        drawer.setContentView(panel)
+        drawer.setCanceledOnTouchOutside(true)
+        drawer.show()
+        drawer.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.WHITE))
+            setDimAmount(0.42f)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setGravity(Gravity.LEFT or Gravity.TOP)
+            val panelWidth = (resources.displayMetrics.widthPixels * 0.84f).toInt().coerceAtMost(dp(380))
+            setLayout(panelWidth, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+    }
+
+    private fun addDrawerItem(
+        panel: LinearLayout,
+        iconResource: Int,
+        labelResource: Int,
+        isSelected: Boolean,
+        onClick: () -> Unit
+    ) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = resources.configuration.layoutDirection
+            setPadding(dp(14), 0, dp(14), 0)
+            background = rounded(if (isSelected) 0xFFE2EEEA.toInt() else Color.TRANSPARENT, 14, 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+        item.addView(ImageView(this).apply {
+            setImageResource(iconResource)
+            setColorFilter(brandGreen)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(24), dp(24)))
+        item.addView(text(getString(labelResource), 17, isSelected).apply {
+            setTextColor(if (isSelected) brandGreen else ink)
+        }, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(18) })
+        panel.addView(item, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(8) })
+    }
+
+    private fun showAccountSetupMessage() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.account_google_title)
+            .setMessage(R.string.account_setup_required_message)
+            .setPositiveButton(R.string.okay, null)
+            .show()
     }
 
     private fun switchSection(showFiles: Boolean) {

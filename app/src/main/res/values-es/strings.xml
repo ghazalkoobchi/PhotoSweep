@@ -57,6 +57,12 @@
     <string name="section_menu_title">Sección de la aplicación</string>
     <string name="section_photos">Fotos</string>
     <string name="section_files">Archivos</string>
+    <string name="account_title">Cuenta</string>
+    <string name="account_guest_label">Invitado • sesión no iniciada</string>
+    <string name="account_google_action">Iniciar sesión o crear cuenta con Google</string>
+    <string name="account_google_title">Inicio de sesión con Google</string>
+    <string name="account_setup_required_message">El inicio de sesión con Google y la sincronización del límite mensual estarán disponibles cuando se configure Firebase para Duplio.</string>
+    <string name="account_avatar_description">Perfil de la cuenta</string>
     <string name="language_icon_description">Cambiar idioma</string>
     <string name="files_intro">Encuentra documentos y descargas duplicados y elige cuáles quieres eliminar.</string>
     <string name="files_access_status">Permite «Gestionar todos los archivos» para analizar el almacenamiento.</string>

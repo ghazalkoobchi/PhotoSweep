@@ -57,6 +57,12 @@
     <string name="section_menu_title">بخش برنامه</string>
     <string name="section_photos">عکس‌ها</string>
     <string name="section_files">فایل‌ها</string>
+    <string name="account_title">حساب کاربری</string>
+    <string name="account_guest_label">مهمان • بدون ورود</string>
+    <string name="account_google_action">ورود یا ساخت حساب با Google</string>
+    <string name="account_google_title">ورود با Google</string>
+    <string name="account_setup_required_message">برای فعال‌شدن ورود با Google و همگام‌سازی سهمیهٔ ماهانه، ابتدا باید سرویس Firebase برای Duplio پیکربندی شود.</string>
+    <string name="account_avatar_description">تصویر حساب کاربری</string>
     <string name="language_icon_description">تغییر زبان</string>
     <string name="files_intro">اسناد و فایل‌های دانلودی تکراری را پیدا کن و خودت انتخاب کن چه چیزی حذف شود.</string>
     <string name="files_access_status">برای بررسی فایل‌ها، دسترسی «مدیریت همهٔ فایل‌ها» را فعال کن.</string>
