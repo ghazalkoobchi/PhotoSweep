@@ -102,8 +102,14 @@ class MainActivity : AppCompatActivity() {
             val removed = pendingDelete.toSet()
             photos = photos.filterNot { removed.contains(it.uri) }
             selected.removeAll(removed)
-            showStatus("حذف انجام شد؛ در حال بررسی دوبارهٔ گالری…")
-            scanGallery()
+            results = groupPhotos(photos)
+            render()
+            showStatus("حذف با موفقیت انجام شد؛ فهرست عکس‌ها به‌روز شد.")
+            AlertDialog.Builder(this)
+                .setTitle("حذف با موفقیت انجام شد")
+                .setMessage("${removed.size} عکس از گالری حذف شد و از فهرست Duplio کنار رفت. برای پیدا کردن عکس‌های جدید، دکمهٔ «بررسی / به‌روزرسانی گالری» را بزنید.")
+                .setPositiveButton("متوجه شدم", null)
+                .show()
         } else {
             status.text = "حذف لغو شد؛ عکس‌ها هنوز در فهرست هستند."
         }
@@ -340,9 +346,21 @@ class MainActivity : AppCompatActivity() {
                             if (unreadCount > 0) add("خواندن $unreadCount عکس ممکن نشد؛ مجوز گالری را بررسی کن.")
                         }
                         val extra = if (notes.isEmpty()) "" else "\n\n${notes.joinToString("\n")}"
+                        val noImages = metadata.isEmpty()
+                        val noMatches = grouped.duplicates.isEmpty() && grouped.similar.isEmpty()
+                        val title = when {
+                            noImages -> "گالری عکس ندارد"
+                            noMatches -> "عکس تکراری یا مشابهی پیدا نشد"
+                            else -> "به‌روزرسانی تمام شد"
+                        }
+                        val message = when {
+                            noImages -> "در MediaStore عکسی برای بررسی پیدا نشد. اگر گالری گوشی عکس دارد، دسترسی کامل به عکس‌ها را بررسی کن."
+                            noMatches -> "بررسی ${fresh.size} عکس تمام شد؛ مورد تکراری یا مشابهی پیدا نشد.$extra"
+                            else -> summary + extra
+                        }
                         AlertDialog.Builder(this)
-                            .setTitle("به‌روزرسانی تمام شد")
-                            .setMessage(summary + extra)
+                            .setTitle(title)
+                            .setMessage(message)
                             .setPositiveButton("باشه", null)
                             .show()
                     }
