@@ -15,8 +15,9 @@ import androidx.core.app.ServiceCompat
 class GalleryScanService : Service() {
     override fun onCreate() {
         super.onCreate()
+        val localizedContext = AppLocale.wrap(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "بررسی گالری", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(CHANNEL_ID, localizedContext.getString(R.string.scan_notification_channel), NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -35,11 +36,13 @@ class GalleryScanService : Service() {
     }
 
     private fun startForegroundScan() {
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification("در حال آماده‌سازی اسکن…", 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        val localizedContext = AppLocale.wrap(this)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(localizedContext.getString(R.string.notification_preparing), 0, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     private fun updateProgress(done: Int, total: Int) {
-        val text = if (total > 0) "در حال بررسی عکس‌ها: $done از $total" else "در حال فهرست‌کردن عکس‌های گالری…"
+        val localizedContext = AppLocale.wrap(this)
+        val text = if (total > 0) localizedContext.getString(R.string.notification_scanning, done, total) else localizedContext.getString(R.string.notification_listing)
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text, done, total))
     }
 

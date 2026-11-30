@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.Dialog
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -25,6 +26,7 @@ import android.widget.ImageView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,6 +96,10 @@ class MainActivity : AppCompatActivity() {
     private var scanRun = 0
     private var pendingManualRefresh = false
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         continueAfterPermission(pendingManualRefresh)
         pendingManualRefresh = false
@@ -105,14 +111,14 @@ class MainActivity : AppCompatActivity() {
             selected.removeAll(removed)
             results = groupPhotos(photos)
             render()
-            showStatus("حذف با موفقیت انجام شد؛ فهرست عکس‌ها به‌روز شد.")
+            showStatus(getString(R.string.delete_success_status))
             AlertDialog.Builder(this)
-                .setTitle("حذف با موفقیت انجام شد")
-                .setMessage("${removed.size} عکس از گالری حذف شد و از فهرست Duplio کنار رفت. برای پیدا کردن عکس‌های جدید، دکمهٔ «بررسی / به‌روزرسانی گالری» را بزنید.")
-                .setPositiveButton("متوجه شدم", null)
+                .setTitle(R.string.delete_success_title)
+                .setMessage(getString(R.string.delete_success_message, removed.size))
+                .setPositiveButton(R.string.got_it, null)
                 .show()
         } else {
-            status.text = "حذف لغو شد؛ عکس‌ها هنوز در فهرست هستند."
+            status.text = getString(R.string.delete_cancelled)
         }
         pendingDelete = emptyList()
         updateDeleteButton()
@@ -120,7 +126,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        window.decorView.layoutDirection = resources.configuration.layoutDirection
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(10))
@@ -131,11 +137,25 @@ class MainActivity : AppCompatActivity() {
             view.setPadding(dp(16) + bars.left, dp(14) + bars.top, dp(16) + bars.right, dp(10) + bars.bottom)
             insets
         }
-        page.addView(text("Duplio", 28, true).apply { setTextColor(ink); setPadding(0, 0, 0, dp(2)) })
-        page.addView(text("عکس‌های تکراری و شات‌های مشابه را پیدا کن و خودت انتخاب کن چه چیزی حذف شود.", 14, false).apply {
+        val header = FrameLayout(this)
+        val title = text(getString(R.string.app_name), 28, true).apply {
+            setTextColor(ink)
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        }
+        header.addView(title, FrameLayout.LayoutParams(-1, dp(48), Gravity.CENTER))
+        val languageButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_menu)
+            contentDescription = getString(R.string.menu_content_description)
+            background = rounded(0xFFE2EEEA.toInt(), 12, 0)
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            setOnClickListener { showLanguageMenu(this) }
+        }
+        header.addView(languageButton, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        page.addView(header, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(2) })
+        page.addView(text(getString(R.string.intro), 14, false).apply {
             setTextColor(supporting); setPadding(0, dp(3), 0, dp(10)); setLineSpacing(dp(2).toFloat(), 1f)
         })
-        status = text("برای شروع، دسترسی عکس‌ها را بده و گالری را بررسی کن.", 13, false).apply {
+        status = text(getString(R.string.status_start), 13, false).apply {
             setTextColor(supporting); setPadding(dp(14), dp(11), dp(14), dp(11)); setLineSpacing(dp(2).toFloat(), 1f)
             background = rounded(0xFFE2EEEA.toInt(), 12, 0)
         }
@@ -148,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         }
         page.addView(scanProgress, LinearLayout.LayoutParams(-1, dp(5)).apply { topMargin = dp(6) })
         scanButton = Button(this).apply {
-            text = "بررسی / به‌روزرسانی گالری"
+            text = getString(R.string.scan_gallery)
             styleButton(this, brandGreen, 0xFFFFFFFF.toInt())
             // Keep the gallery action visually distinct from the neutral category tabs.
             setOnClickListener { ensurePermission(manual = true) }
@@ -181,7 +201,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), dp(8), dp(4), dp(4))
             setBackgroundColor(pageColor)
         }
-        selectionLabel = text("عکسی انتخاب نشده؛ برای حذف، عکس‌ها را علامت بزن.", 13, true).apply {
+        selectionLabel = text(getString(R.string.selection_none), 13, true).apply {
             setTextColor(supporting)
             setPadding(dp(4), 0, dp(4), dp(6))
         }
@@ -195,7 +215,7 @@ class MainActivity : AppCompatActivity() {
             intArrayOf(0xFFFFFFFF.toInt(), 0xFF68736F.toInt())
         )
         deleteButton = Button(this).apply {
-            text = "حذف انتخاب‌شده‌ها (۰)"
+            text = getString(R.string.delete_selected, 0)
             isEnabled = false
             minHeight = dp(56)
             isAllCaps = false
@@ -217,6 +237,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun showLanguageMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(2, 0, 0, getString(R.string.language_menu_title)).isEnabled = false
+        popup.menu.add(0, 1, 1, getString(R.string.language_persian)).isCheckable = true
+        popup.menu.add(0, 2, 2, getString(R.string.language_english)).isCheckable = true
+        popup.menu.setGroupCheckable(0, true, true)
+        val currentLanguage = AppLocale.language(this)
+        popup.menu.findItem(if (currentLanguage == "fa") 1 else 2).isChecked = true
+        popup.setOnMenuItemClickListener { item ->
+            val language = if (item.itemId == 1) "fa" else "en"
+            if (language != currentLanguage) {
+                AppLocale.saveLanguage(this, language)
+                recreate()
+            }
+            true
+        }
+        popup.show()
+    }
 
     private fun rounded(color: Int, radiusDp: Int, strokeColor: Int, strokeDp: Int = 1): GradientDrawable =
         GradientDrawable().apply {
@@ -244,7 +283,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun text(value: String, size: Int, bold: Boolean): TextView = TextView(this).apply {
-        text = value; textSize = size.toFloat(); gravity = Gravity.RIGHT
+        text = value; textSize = size.toFloat(); gravity = Gravity.START
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
     }
 
@@ -273,19 +312,19 @@ class MainActivity : AppCompatActivity() {
             checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED) {
             showFullGalleryAccessMessage()
         } else {
-            status.text = "برای بررسی همهٔ عکس‌ها، دسترسی کامل به تصاویر را فعال کن."
+            status.text = getString(R.string.permission_full_status)
         }
     }
 
     private fun showFullGalleryAccessMessage() {
         AlertDialog.Builder(this)
-            .setTitle("دسترسی کامل به عکس‌ها")
-            .setMessage("در حال حاضر فقط عکس‌هایی که جداگانه انتخاب کرده‌ای در دسترس‌اند. برای پیدا کردن همهٔ عکس‌ها و اسکرین‌شات‌ها، در تنظیمات مجوز Duplio گزینهٔ «اجازهٔ دسترسی به همهٔ عکس‌ها» را انتخاب کن.")
-            .setPositiveButton("رفتن به تنظیمات") { _, _ ->
+            .setTitle(R.string.permission_full_title)
+            .setMessage(R.string.permission_full_message)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
                 val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
                 startActivity(intent)
             }
-            .setNegativeButton("بعداً", null)
+            .setNegativeButton(R.string.later, null)
             .show()
     }
 
@@ -297,14 +336,14 @@ class MainActivity : AppCompatActivity() {
         scanButton.isEnabled = false
         setScanning(true)
         startScanNotification()
-        status.text = "در حال فهرست‌کردن عکس‌های گالری…"
+        status.text = getString(R.string.status_listing)
         scanProgress.isIndeterminate = true
         scanControl.execute {
             try {
                 val metadata = queryMetadata()
                 runOnUiThread {
                     if (run == scanRun) {
-                        status.text = "در حال بررسی ${metadata.size} عکس از گالری…"
+                        status.text = getString(R.string.status_analyzing_count, metadata.size)
                         scanProgress.isIndeterminate = false
                         scanProgress.max = metadata.size.coerceAtLeast(1)
                         scanProgress.progress = 0
@@ -322,7 +361,7 @@ class MainActivity : AppCompatActivity() {
                         val current = done
                         runOnUiThread {
                             if (run == scanRun) {
-                                status.text = "در حال بررسی عکس‌های گالری: $current از ${metadata.size}"
+                                status.text = getString(R.string.status_analyzing_progress, current, metadata.size)
                                 scanProgress.progress = current
                                 updateScanNotification(current, metadata.size)
                             }
@@ -341,42 +380,42 @@ class MainActivity : AppCompatActivity() {
                     val groupedPhotoCount = (grouped.duplicates + grouped.similar).flatMap { it.photos }.map { it.uri }.toSet().size
                     val ungroupedCount = (fresh.size - groupedPhotoCount).coerceAtLeast(0)
                     val unreadCount = (metadata.size - fresh.size).coerceAtLeast(0)
-                    val summary = "بررسی تمام شد: ${fresh.size} عکس از ${metadata.size} عکس MediaStore تحلیل شد. ${grouped.duplicates.size} گروه تکراری و ${grouped.similar.size} گروه مشابه پیدا شد."
+                    val summary = getString(R.string.scan_summary, fresh.size, metadata.size, grouped.duplicates.size, grouped.similar.size)
                     showStatus(summary)
                     render()
                     if (manual) {
                         val notes = buildList {
-                            if (ungroupedCount > 0) add("$ungroupedCount عکس با مورد دیگری گروه نشد و در تب‌ها نمایش داده نمی‌شود.")
-                            if (unreadCount > 0) add("خواندن $unreadCount عکس ممکن نشد؛ مجوز گالری را بررسی کن.")
+                            if (ungroupedCount > 0) add(getString(R.string.unmatched_count, ungroupedCount))
+                            if (unreadCount > 0) add(getString(R.string.unread_count, unreadCount))
                         }
                         val extra = if (notes.isEmpty()) "" else "\n\n${notes.joinToString("\n")}"
                         val noImages = metadata.isEmpty()
                         val noMatches = grouped.duplicates.isEmpty() && grouped.similar.isEmpty()
                         val title = when {
-                            noImages -> "گالری عکس ندارد"
-                            noMatches -> "عکس تکراری یا مشابهی پیدا نشد"
-                            else -> "به‌روزرسانی تمام شد"
+                            noImages -> getString(R.string.gallery_empty_title)
+                            noMatches -> getString(R.string.no_matches_title)
+                            else -> getString(R.string.refresh_complete_title)
                         }
                         val message = when {
-                            noImages -> "در MediaStore عکسی برای بررسی پیدا نشد. اگر گالری گوشی عکس دارد، دسترسی کامل به عکس‌ها را بررسی کن."
-                            noMatches -> "بررسی ${fresh.size} عکس تمام شد؛ مورد تکراری یا مشابهی پیدا نشد.$extra"
+                            noImages -> getString(R.string.gallery_empty_message)
+                            noMatches -> getString(R.string.no_matches_message, fresh.size, extra)
                             else -> summary + extra
                         }
                         AlertDialog.Builder(this)
                             .setTitle(title)
                             .setMessage(message)
-                            .setPositiveButton("باشه", null)
+                            .setPositiveButton(R.string.okay, null)
                             .show()
                     }
                 }
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 runOnUiThread {
                     if (run == scanRun) {
                         scanButton.isEnabled = true
                         setScanning(false)
                         stopScanNotification()
                         scanProgress.visibility = View.GONE
-                        status.text = "بررسی کامل نشد: ${error.localizedMessage ?: "خطای دسترسی به گالری"}"
+                        status.text = getString(R.string.scan_failed)
                     }
                 }
             }
@@ -407,7 +446,7 @@ class MainActivity : AppCompatActivity() {
                 // Gallery chronology follows capture time; fall back to indexed-added time when EXIF capture time is absent.
                 val capturedAtMillis = cursor.getLong(dateTakenCol)
                 val sortTimestampSeconds = if (capturedAtMillis > 0) capturedAtMillis / 1000 else cursor.getLong(dateCol)
-                out.add(Meta(uri, cursor.getString(nameCol) ?: "عکس", sortTimestampSeconds, cursor.getLong(modCol), cursor.getLong(sizeCol), cursor.getInt(widthCol), cursor.getInt(heightCol)))
+                out.add(Meta(uri, cursor.getString(nameCol) ?: getString(R.string.generic_photo_name), sortTimestampSeconds, cursor.getLong(modCol), cursor.getLong(sizeCol), cursor.getInt(widthCol), cursor.getInt(heightCol)))
             }
         }
         }
@@ -425,7 +464,7 @@ class MainActivity : AppCompatActivity() {
         bitmap.recycle()
         val sha = MessageDigest.getInstance("SHA-256")
         contentResolver.openInputStream(meta.uri).use { input ->
-            requireNotNull(input) { "فایل عکس قابل خواندن نیست" }
+            requireNotNull(input) { getString(R.string.image_file_unreadable) }
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val count = input.read(buffer)
@@ -572,19 +611,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        duplicateTab.text = "تکراری‌ها (${results.duplicates.size})"
-        similarTab.text = "مشابه‌ها (${results.similar.size})"
+        duplicateTab.text = getString(R.string.duplicates_tab, results.duplicates.size)
+        similarTab.text = getString(R.string.similar_tab, results.similar.size)
         val groups = if (showingDuplicates) results.duplicates else results.similar
         val rows = ArrayList<Row>()
-        val sectionTitle = if (showingDuplicates) "تکراری‌ها • ${groups.size} گروه" else "عکس‌های مشابه • ${groups.size} گروه"
+        val sectionTitle = getString(if (showingDuplicates) R.string.duplicates_section else R.string.similar_section, groups.size)
         rows.add(Row.Heading(sectionTitle, true))
-        rows.add(Row.Heading(if (showingDuplicates) "در این بخش فایل‌های دارای اندازه، ابعاد و هش تصویری یکسان هستند." else "در این بخش شات‌های نزدیک از نظر ظاهر و زمان ثبت گروه شده‌اند." , true))
+        rows.add(Row.Heading(getString(if (showingDuplicates) R.string.duplicates_explanation else R.string.similar_explanation), true))
         groups.forEachIndexed { index, group ->
             val star = group.photos.maxByOrNull { it.quality }?.uri
-            rows.add(Row.Heading("گروه ${index + 1} • ${group.photos.size} عکس", false))
+            rows.add(Row.Heading(getString(R.string.group_title, index + 1, group.photos.size), false))
             group.photos.forEach { rows.add(Row.Cell(it, it.uri == star)) }
         }
-        if (groups.isEmpty()) rows.add(Row.Heading(if (photos.isEmpty()) "هنوز عکسی بررسی نشده است." else "در این دسته موردی پیدا نشد.", true))
+        if (groups.isEmpty()) rows.add(Row.Heading(getString(if (photos.isEmpty()) R.string.not_scanned else R.string.no_items_in_category), true))
         adapter.setRows(rows)
         val selectedTab = rounded(brandGreen, 13, 0)
         val idleTab = rounded(0xFFD6D8D7.toInt(), 13, 0)
@@ -623,12 +662,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateDeleteButton() {
         if (!::deleteButton.isInitialized) return
-        deleteButton.text = "حذف انتخاب‌شده‌ها (${selected.size})"
+        deleteButton.text = getString(R.string.delete_selected, selected.size)
         deleteButton.isEnabled = selected.isNotEmpty()
         selectionLabel.text = if (selected.isEmpty()) {
-            "عکسی انتخاب نشده؛ برای حذف، عکس‌ها را علامت بزن."
+            getString(R.string.selection_none)
         } else {
-            "${selected.size} عکس برای حذف انتخاب شده"
+            getString(R.string.selection_count, selected.size)
         }
     }
 
@@ -649,7 +688,7 @@ class MainActivity : AppCompatActivity() {
         val close = ImageButton(this).apply {
             setImageResource(R.drawable.ic_close)
             imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
-            contentDescription = "بستن پیش‌نمایش"
+            contentDescription = getString(R.string.close_preview)
             background = null
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setOnClickListener { (tag as? Dialog)?.dismiss() }
@@ -660,7 +699,7 @@ class MainActivity : AppCompatActivity() {
         val trash = ImageButton(this).apply {
             setImageResource(R.drawable.ic_delete)
             imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
-            contentDescription = "حذف این عکس"
+            contentDescription = getString(R.string.delete_this_photo)
             background = null
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setOnClickListener {
@@ -725,7 +764,7 @@ class MainActivity : AppCompatActivity() {
                 leftMargin = dp(7); topMargin = dp(7)
             })
             val star = TextView(this@MainActivity).apply {
-                text = "★ بهترین"; textSize = 11f; setTextColor(0xFF167A63.toInt())
+                text = getString(R.string.best_photo); textSize = 11f; setTextColor(0xFF167A63.toInt())
                 background = rounded(0xFFDCEFE8.toInt(), 9, 0)
                 setPadding(dp(8), dp(5), dp(8), dp(5)); visibility = View.GONE
             }
@@ -735,7 +774,7 @@ class MainActivity : AppCompatActivity() {
             val zoom = ImageButton(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_zoom)
                 imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
-                contentDescription = "بزرگ‌نمایی عکس"
+                contentDescription = getString(R.string.enlarge_photo)
                 background = rounded(0xB3173831.toInt(), 20, 0)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -744,7 +783,7 @@ class MainActivity : AppCompatActivity() {
                 rightMargin = dp(7); bottomMargin = dp(7)
             })
             card.addView(frame)
-            val name = text("", 12, true).apply { setTextColor(ink); maxLines = 2; setPadding(dp(2), dp(8), dp(2), 0); minHeight = dp(42); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL }
+            val name = text("", 12, true).apply { setTextColor(ink); maxLines = 2; setPadding(dp(2), dp(8), dp(2), 0); minHeight = dp(42); gravity = Gravity.START or Gravity.CENTER_VERTICAL }
             card.addView(name)
             val date = text("", 10, false).apply { setTextColor(supporting); setPadding(dp(2), dp(3), dp(2), 0) }
             card.addView(date)
@@ -779,9 +818,10 @@ class MainActivity : AppCompatActivity() {
                 image.setImageDrawable(null)
                 star.visibility = if (row.recommended) View.VISIBLE else View.GONE
                 name.text = photo.name
-                zoom.contentDescription = "نمایش بزرگ ${photo.name}"
+                zoom.contentDescription = getString(R.string.view_photo_named, photo.name)
                 zoom.setOnClickListener { showPhotoPreview(photo) }
-                date.text = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(photo.dateSeconds * 1000))
+            val locale = resources.configuration.locales[0]
+            date.text = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale).format(Date(photo.dateSeconds * 1000))
                 check.setOnCheckedChangeListener(null)
                 check.isChecked = selected.contains(photo.uri)
                 (itemView as? LinearLayout)?.background = rounded(
