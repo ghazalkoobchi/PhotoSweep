@@ -1,0 +1,19 @@
+# Gradle and Android build output
+.gradle/
+**/build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
+
+# Local signing material and generated packages
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Windows
+Thumbs.db
+Desktop.ini

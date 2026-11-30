@@ -1,41 +1,102 @@
 # Duplio
 
-اپلیکیشن اندرویدی آفلاین برای یافتن عکس‌های تکراری و مشابه و فایل‌های تکراری در حافظهٔ مشترک گوشی.
+[![Build Android APK](https://github.com/ghazalkoobchi/PhotoSweep/actions/workflows/build-apk.yml/badge.svg)](https://github.com/ghazalkoobchi/PhotoSweep/actions/workflows/build-apk.yml)
 
-## قابلیت‌ها
+**Duplio** is an offline Android app for finding exact duplicate files, duplicate photos, and visually similar photos. Scanning and comparison run on the device; personal files and photos are not uploaded to a Duplio server.
 
-- عکس‌ها از Android MediaStore خوانده می‌شوند و برای شناسایی تکراری‌های دقیق، هش فایل و برای شناسایی عکس‌های مشابه، هش‌های تصویری بررسی می‌شوند. هیچ تصویری به اینترنت آپلود نمی‌شود.
-- عکس‌های تکراری و عکس‌های مشابه در بخش‌های جداگانه گروه‌بندی می‌شوند؛ گروه‌ها از جدیدترین عکس به قدیمی‌ترین مرتب می‌شوند.
-- بخش فایل‌ها اسناد شناخته‌شده و دانلودهای امن را بررسی می‌کند؛ فایل‌های نصبی و اجرایی، پوشه‌های پنهان و مسیرهای Android حذف می‌شوند. ابتدا اندازهٔ فایل‌ها مقایسه می‌شود تا مواردی با اندازهٔ متفاوت کنار گذاشته شوند؛ سپس SHA-256 محتوای فایل‌ها مقایسه می‌شود. فقط تطابق SHA-256 به‌عنوان تکراری دقیق نمایش داده می‌شود.
-- فایل‌های تکراری بدون گروه‌بندی نمایشی فهرست می‌شوند و پیش‌فرض از بزرگ‌ترین به کوچک‌ترین مرتب هستند. کاربر می‌تواند مرتب‌سازی بر اساس تاریخ آخرین تغییر را انتخاب کند. با زدن «باز کردن»، اندروید برنامهٔ پیش‌فرض را اجرا می‌کند یا برنامه‌های سازگار را برای انتخاب نشان می‌دهد.
-- هر دو بخش اسکن و به‌روزرسانی، نوار پیشرفت و اعلان اسکن دارند. بعد از حذف، فهرست همان‌جا به‌روز می‌شود؛ برای پیدا کردن فایل‌های تازه، اسکن را دستی اجرا کنید.
-- انتخاب زبان فارسی، انگلیسی یا اسپانیایی از آیکون کرهٔ زمین در بالای برنامه انجام می‌شود.
+> Duplio is an independent project. The Android package ID is currently `com.photosweep.app` to preserve compatibility with existing installations.
 
-## محدودیت تشخیص
+## Features
 
-«تکراری عکس» بر اساس SHA-256 فایل شناسایی می‌شود؛ «عکس مشابه» با مقایسهٔ perceptual hash و فاصلهٔ زمانی ثبت شناسایی می‌شود. این روش مدل هوش مصنوعی تشخیص صحنه نیست و ستاره فقط یک پیشنهاد تقریبی برای کیفیت تصویر است. فایل تکراری نیز فقط وقتی هم‌اندازه و دارای SHA-256 یکسان باشد به‌عنوان تکراری در نظر گرفته می‌شود. پیش از حذف، موارد را بازبینی کنید.
+- Scan images indexed by Android MediaStore, review exact duplicates and visually similar photos in separate sections, and select items before deletion.
+- Preview photos full screen and mark a suggested best image in each group. The suggestion is a heuristic; the user decides what to keep.
+- Scan recognized documents and safe downloads for exact duplicate files. Results are shown in one flat list, sorted by size by default, with an option to sort by modification date.
+- Open a file with an installed Android app and confirm deletions before removing selected items.
+- Choose English (default), Persian, or Spanish from the language control.
+- Follow user-started scans in the app and Android's foreground notification. Android may still stop background work under system resource restrictions.
 
-برای بررسی فایل‌ها، اندروید از کاربر می‌خواهد مجوز ویژهٔ «مدیریت همهٔ فایل‌ها» را فعال کند. به‌دلیل محدودیت‌های اندروید، پوشه‌های خصوصی برنامه‌ها و `Android/data` و `Android/obb` قابل بررسی نیستند. فایل‌ها فقط در حافظهٔ مشترک اسکن می‌شوند.
+## How matching works
 
-## نسخه و به‌روزرسانی
+### Photos
 
-نام برنامه **Duplio** است. نسخهٔ این ساخت 1.5 با `versionCode` برابر 6 است. Artifact یک APK کامل است، نه patch. نصب به‌عنوان به‌روزرسانی درجا به application ID یکسان، گواهی امضای یکسان و versionCode جدیدتر نیاز دارد. [شرایط رسمی به‌روزرسانی اندروید](https://developer.android.com/google/play/app-updates)
+1. Duplio queries image metadata from MediaStore, including the content URI, dimensions, file size, and capture or modification time.
+2. It creates a small image fingerprint and calculates SHA-256 from the image bytes. Identical SHA-256 values are classified as exact duplicates.
+3. Images that are not exact duplicates are compared with perceptual hashes (dHash, average hash, and pHash), aspect ratio, and capture-time distance. Matching images are placed in visually similar groups.
+4. Groups are ordered by the newest capture time in each group. A quality score based on sharpness, exposure, contrast, resolution, and colorfulness suggests an image to keep; it is not an AI judgment.
 
-Workflow ابتدا از debug keystore ذخیره‌شده در GitHub Actions cache استفاده می‌کند و یک نسخهٔ پشتیبان خصوصی از آن را به‌صورت Artifact می‌سازد. آن Artifact را با دیگران به‌اشتراک نگذارید. پس از ساخت موفق، برای پایداری بلندمدت:
+Visual similarity is a heuristic. Different images can look alike, and edited or recompressed copies may not be byte-for-byte duplicates. Review selections before deleting.
 
-1. Artifact با نام **Duplio-SIGNING-KEY-PRIVATE** را دانلود و استخراج کنید.
-2. در پوشهٔ استخراج‌شده PowerShell را باز کنید و این دستور را اجرا کنید تا keystore به Base64 تبدیل و در Clipboard کپی شود:
+### Files
 
-   ```powershell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\debug.keystore")) | Set-Clipboard
-   ```
+Duplio filters for recognized document types and a safe allowlist of common downloads. It excludes hidden paths, Android paths, and executable or installable file types. Files with different sizes cannot be exact duplicates, so size is used as a quick pre-filter. Files with matching sizes are hashed with SHA-256; only matching hashes are reported as exact duplicates. The file list itself is not grouped, but each row reports how many identical copies were found.
 
-3. در GitHub به **Settings > Secrets and variables > Actions > New repository secret** بروید. نام Secret را `ANDROID_KEYSTORE_BASE64` بگذارید و مقدار Clipboard را وارد کنید.
-4. فایل keystore اصلی را هم در جایی امن نگه دارید. بعد از تنظیم Secret، اجرای‌های بعدی همان کلید را از Secret می‌گیرند.
+## Privacy and Android permissions
 
-نسخه‌های خیلی اولیه که قبل از ذخیره‌شدن کلید ساخته شدند ممکن است امضای دیگری داشته باشند. اگر کلید خصوصی آن APK در دسترس نباشد، Android به‌روزرسانی درجا را نمی‌پذیرد و برای مهاجرت از آن نسخه باید یک بار نصب قبلی حذف شود. پس از مهاجرت به کلید ثابت، versionCode را در هر انتشار افزایش دهید و دیگر کلید امضا را عوض نکنید.
+- Photo scanning uses Android's MediaStore and requires photo access. Android can limit access to selected photos if the user grants partial access.
+- File scanning requests Android's special **All files access** permission so Duplio can inspect eligible files in shared storage. App-private directories are not accessible, and Duplio deliberately skips hidden paths and all `Android` directories.
+- Deleting photos uses Android's user-confirmed MediaStore deletion flow. File deletion is limited to the selected eligible files.
+- File opening uses a `FileProvider` URI and grants read access to the chosen viewer. Duplio does not send files to a server.
 
-## ساخت APK آنلاین
+These permissions are sensitive and can be restricted by app stores. Google Play requires a declaration and approval when an app requests `MANAGE_EXTERNAL_STORAGE`; apps targeting Android 13+ that request `READ_MEDIA_IMAGES` must also justify why the system photo picker is insufficient. Reviewers assess whether narrower platform APIs can support the core feature, so store approval is not guaranteed. See [Google Play's All files access policy](https://support.google.com/googleplay/android-developer/answer/10467955) and [photo and video permission guidance](https://support.google.com/googleplay/android-developer/answer/16558241).
 
-پس از commit و push روی `main`، در تب **Actions** اجرای موفق **Build Android APK** را باز کنید. از بخش **Artifacts**، `Duplio-debug-APK` را دانلود و استخراج کنید؛ `app-debug.apk` فایل نصب است.
+## Project structure
 
+| File | Responsibility |
+| --- | --- |
+| `MainActivity.kt` | Main screen, photo scanning and similarity grouping, selection, preview, deletion, and file-list interactions. |
+| `DuplicateFileScanner.kt` | Eligible-file filtering, size pre-filtering, SHA-256 comparison, and duplicate-count results. |
+| `GalleryScanService.kt` | Foreground notification and progress updates for user-started scans. |
+| `AppLocale.kt` | Persisting and applying the selected app language. |
+| `app/src/main/res/values*/strings.xml` | Localized UI strings for Persian, English, and Spanish. |
+| `.github/workflows/build-apk.yml` | GitHub Actions workflow for building a debug APK. |
+
+## Build
+
+### Build locally
+
+Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35.0.0, and Gradle 8.9.
+
+```shell
+gradle --no-daemon :app:assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Build with GitHub Actions
+
+1. Push a commit to `main` or `master`, or start **Build Android APK** manually from the repository's **Actions** tab.
+2. Open the successful workflow run and download the `Duplio-debug-APK` artifact.
+3. Extract the archive and install `app-debug.apk` on an Android device.
+
+The Actions artifact is a **debug APK for testing**, not a Play Store release. A store release needs a release signing setup and the store's required package format and declarations.
+
+## Versioning and signing
+
+The current app version is **1.5** (`versionCode` **6**). Android accepts an in-place update only when the package ID matches, the signing certificate matches, and the new `versionCode` is higher.
+
+The workflow accepts `ANDROID_KEYSTORE_BASE64` as a GitHub Actions repository secret to reuse a signing keystore for debug builds. Without that secret, each clean runner creates a temporary debug key; APKs built on different runs may not install as updates over one another. Never commit a keystore, upload it as an Actions artifact, or store it in an Actions cache.
+
+For Google Play, use Play App Signing and a dedicated upload key. Do not use the debug key as a production signing key. Keep the private upload key backed up securely and store it only in GitHub Actions secrets. See [Android app signing](https://developer.android.com/studio/publish/app-signing).
+
+> **Public repository security:** older workflow runs may still contain the former `Duplio-SIGNING-KEY-PRIVATE` artifact, and the former workflow cached a debug keystore. Delete those old artifacts and caches in GitHub before sharing the repository. Treat the key from those runs as compromised; do not use it for a store release. If an installed APK was signed with that key, moving those users to a different signing key may require a one-time uninstall and reinstall.
+
+## Contributing
+
+Issues and pull requests are welcome. Please describe the Android version and steps to reproduce when reporting a bug. Do not include personal photos, private files, signing keys, or credentials in issues, pull requests, or build artifacts.
+
+## License
+
+No license has been added yet. Until the project owner chooses one, the source is publicly readable but reuse and redistribution are not granted by this repository.
+
+---
+
+## معرفی فارسی
+
+**Duplio** یک اپ اندرویدی آفلاین برای پیدا کردن عکس‌های تکراری، عکس‌های مشابه و فایل‌های تکراری است. پردازش روی گوشی انجام می‌شود و فایل‌ها یا عکس‌های شخصی به سرور Duplio فرستاده نمی‌شوند.
+
+- عکس‌های یکسان با SHA-256 و عکس‌های مشابه با هش تصویری، نسبت ابعاد و فاصلهٔ زمانی تقریبی تشخیص داده می‌شوند.
+- فایل‌های مجاز ابتدا بر اساس اندازه و سپس با SHA-256 مقایسه می‌شوند. فقط فایل‌هایی که محتوای بایتی یکسان دارند تکراری محسوب می‌شوند.
+- فایل‌های نصبی و اجرایی، مسیرهای پنهان و پوشه‌های Android بررسی نمی‌شوند. فهرست فایل‌ها بدون گروه‌بندی نمایشی است و پیش‌فرض از بزرگ‌ترین به کوچک‌ترین مرتب می‌شود.
+- زبان‌های برنامه انگلیسی (پیش‌فرض)، فارسی و اسپانیایی هستند.
+
+APK ساخته‌شده با GitHub Actions نسخهٔ آزمایشی است و برای انتشار در فروشگاه‌ها باید امضای انتشار، قالب بسته و مجوزهای موردنیاز هر فروشگاه جداگانه آماده شوند. مجوز «دسترسی به همهٔ فایل‌ها» حساس است و ممکن است نیازمند بررسی و تأیید فروشگاه باشد.

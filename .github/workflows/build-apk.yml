@@ -34,12 +34,7 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Reuse debug signing key for app updates
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: photosweep-debug-signing-key-v1
-
+      # Signing material must never be stored in this public repository's cache or artifacts.
       - name: Restore permanent signing key when configured
         if: env.HAS_PERSISTENT_SIGNING_KEY == 'true'
         env:
@@ -48,21 +43,19 @@ jobs:
           mkdir -p "$HOME/.android"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
 
-      - name: Create reusable debug signing key when needed
+      - name: Create temporary debug signing key when no secret is configured
         if: env.HAS_PERSISTENT_SIGNING_KEY == 'false'
         run: |
           mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
@@ -74,17 +67,3 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Prepare private signing-key backup
-        if: env.HAS_PERSISTENT_SIGNING_KEY == 'false'
-        run: cp "$HOME/.android/debug.keystore" "$RUNNER_TEMP/debug.keystore"
-
-      - name: Upload private signing-key backup once
-        if: env.HAS_PERSISTENT_SIGNING_KEY == 'false'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Duplio-SIGNING-KEY-PRIVATE
-          path: ${{ runner.temp }}/debug.keystore
-          if-no-files-found: error
-          retention-days: 14
-

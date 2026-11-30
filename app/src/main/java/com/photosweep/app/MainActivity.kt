@@ -178,6 +178,8 @@ class MainActivity : AppCompatActivity() {
         val headerActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            // Header controls keep a fixed physical order in every app language.
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         sectionMenuButton = ImageButton(this).apply {
             setImageResource(R.drawable.ic_menu)
