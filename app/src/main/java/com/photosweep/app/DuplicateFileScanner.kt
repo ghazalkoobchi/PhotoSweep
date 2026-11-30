@@ -12,26 +12,40 @@ data class ScannedFile(
     val name: String,
     val modifiedAtMillis: Long,
     val sizeBytes: Long,
-    val sha256: String
+    val sha256: String,
+    val duplicateCount: Int
 )
 
-data class DuplicateFileGroup(val files: List<ScannedFile>)
-
-/** Finds byte-for-byte duplicates in user-accessible shared storage. */
+/** Finds byte-for-byte duplicates among recognizable user documents and safe downloads. */
 object DuplicateFileScanner {
-    data class Result(val indexedFileCount: Int, val groups: List<DuplicateFileGroup>)
+    data class Result(val indexedFileCount: Int, val duplicates: List<ScannedFile>)
+
+    private val documentExtensions = setOf(
+        "pdf", "doc", "docx", "dot", "dotx", "odt", "rtf", "txt", "md", "csv",
+        "xls", "xlsx", "ods", "ppt", "pptx", "odp", "epub"
+    )
+    private val safeDownloadExtensions = documentExtensions + setOf(
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff",
+        "mp3", "m4a", "wav", "ogg", "mp4", "m4v", "mov", "webm", "zip", "rar", "7z", "tar", "gz"
+    )
+    private val blockedExtensions = setOf(
+        "apk", "apks", "xapk", "aab", "dex", "so", "jar", "exe", "msi", "dll", "sys",
+        "bat", "cmd", "sh", "bin", "obb"
+    )
 
     fun scan(roots: List<File>, onProgress: (completed: Int, total: Int) -> Unit): Result {
-        val allFiles = roots.flatMap { root ->
+        val eligibleFiles = roots.flatMap { root ->
             root.walkTopDown()
                 .onEnter { directory ->
                     directory == root || directory.name != ".thumbnails" &&
-                        !(directory.parentFile?.name == "Android" && directory.name in setOf("data", "obb"))
+                        !directory.name.equals("Android", ignoreCase = true) &&
+                        !directory.name.startsWith(".")
                 }
-                .filter { it.isFile && it.canRead() }
+                .filter { it.isFile && it.canRead() && isEligibleUserFile(it) }
                 .toList()
         }.distinctBy { it.absolutePath }
-        val candidates = allFiles.groupBy { it.length() }.values
+
+        val candidates = eligibleFiles.groupBy { it.length() }.values
             .filter { it.size > 1 }
             .flatten()
         val groupsByHash = LinkedHashMap<String, MutableList<ScannedFile>>()
@@ -52,11 +66,27 @@ object DuplicateFileScanner {
             hashingPool.shutdownNow()
         }
 
-        val groups = groupsByHash.values
+        val duplicates = groupsByHash.values
             .filter { it.size > 1 }
-            .map { files -> DuplicateFileGroup(files.sortedByDescending(ScannedFile::modifiedAtMillis)) }
-            .sortedByDescending { group -> group.files.first().modifiedAtMillis }
-        return Result(allFiles.size, groups)
+            .flatMap { files -> files.map { it.copy(duplicateCount = files.size) } }
+        return Result(eligibleFiles.size, duplicates)
+    }
+
+    private fun isEligibleUserFile(file: File): Boolean {
+        val extension = file.extension.lowercase()
+        if (extension.isBlank() || extension in blockedExtensions) return false
+        if (file.name.startsWith(".")) return false
+        val baseName = file.nameWithoutExtension
+        if (baseName.matches(Regex("(?i)[0-9a-f]{24,}")) ||
+            baseName.matches(Regex("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
+        ) return false
+
+        val pathSegments = file.absolutePath.split(File.separatorChar)
+        if (pathSegments.any { it.equals("Android", ignoreCase = true) || it.startsWith(".") }) return false
+        val isDownload = pathSegments.any {
+            it.equals("Download", ignoreCase = true) || it.equals("Downloads", ignoreCase = true)
+        }
+        return extension in documentExtensions || (isDownload && extension in safeDownloadExtensions)
     }
 
     private fun hash(file: File): ScannedFile? = runCatching {
@@ -76,7 +106,8 @@ object DuplicateFileScanner {
             name = file.name,
             modifiedAtMillis = file.lastModified(),
             sizeBytes = initialSize,
-            sha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+            sha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) },
+            duplicateCount = 1
         )
     }.getOrNull()
 }

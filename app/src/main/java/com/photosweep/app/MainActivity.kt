@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
     private data class Meta(val uri: Uri, val name: String, val date: Long, val modified: Long, val bytes: Long, val width: Int, val height: Int)
     private sealed class FileRow {
         data class Heading(val label: String, val section: Boolean) : FileRow()
-        data class Item(val file: ScannedFile, val newest: Boolean) : FileRow()
+        data class Item(val file: ScannedFile) : FileRow()
     }
     private sealed class Row {
         data class Heading(val label: String, val section: Boolean) : Row()
@@ -101,6 +101,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: PhotoAdapter
     private lateinit var fileAdapter: FileAdapter
     private lateinit var categoryTabs: LinearLayout
+    private lateinit var filesSortBar: LinearLayout
+    private lateinit var filesSortDate: CheckBox
+    private lateinit var filesSortSize: CheckBox
     private lateinit var introLabel: TextView
     private lateinit var sectionMenuButton: ImageButton
     private lateinit var languageMenuButton: ImageButton
@@ -114,7 +117,8 @@ class MainActivity : AppCompatActivity() {
     private var scanRun = 0
     private var pendingManualRefresh = false
     private var showingFiles = false
-    private var fileGroups: List<DuplicateFileGroup> = emptyList()
+    private var duplicateFiles: List<ScannedFile> = emptyList()
+    private var sortingFilesBySize = true
     private var indexedFileCount = 0
     private var filesHaveBeenScanned = false
     private var fileScanPendingPermission = false
@@ -216,6 +220,37 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { scanCurrentSection(manual = true) }
         }
         page.addView(scanButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12); bottomMargin = dp(10) })
+        filesSortBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = rounded(0xFFE2EEEA.toInt(), 12, 0)
+        }
+        filesSortBar.addView(text(getString(R.string.files_sort_by), 13, true).apply { setTextColor(ink) },
+            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        filesSortDate = CheckBox(this).apply { text = getString(R.string.files_sort_date); textSize = 13f }
+        filesSortSize = CheckBox(this).apply { text = getString(R.string.files_sort_size); textSize = 13f }
+        filesSortDate.buttonTintList = ColorStateList.valueOf(brandGreen)
+        filesSortSize.buttonTintList = ColorStateList.valueOf(brandGreen)
+        filesSortSize.isChecked = true
+        filesSortDate.setOnClickListener {
+            if (filesSortDate.isChecked) {
+                filesSortSize.isChecked = false
+                sortingFilesBySize = false
+                renderFiles()
+            } else filesSortDate.isChecked = true
+        }
+        filesSortSize.setOnClickListener {
+            if (filesSortSize.isChecked) {
+                filesSortDate.isChecked = false
+                sortingFilesBySize = true
+                renderFiles()
+            } else filesSortSize.isChecked = true
+        }
+        filesSortBar.addView(filesSortDate, LinearLayout.LayoutParams(0, -2, 1f))
+        filesSortBar.addView(filesSortSize, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(filesSortBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        filesSortBar.visibility = View.GONE
         categoryTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         duplicateTab = Button(this).apply { styleButton(this, 0xFFD6D8D7.toInt(), ink); setOnClickListener { showingDuplicates = true; render() } }
         similarTab = Button(this).apply { styleButton(this, 0xFFD6D8D7.toInt(), ink); setOnClickListener { showingDuplicates = false; render() } }
@@ -277,6 +312,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(page)
         if (showingFiles) {
             categoryTabs.visibility = View.GONE
+            filesSortBar.visibility = View.VISIBLE
             introLabel.setText(R.string.files_intro)
             scanButton.setText(R.string.files_scan_button)
             list.adapter = fileAdapter
@@ -345,6 +381,7 @@ class MainActivity : AppCompatActivity() {
         selected.clear()
         selectedFiles.clear()
         categoryTabs.visibility = if (showFiles) View.GONE else View.VISIBLE
+        filesSortBar.visibility = if (showFiles) View.VISIBLE else View.GONE
         introLabel.setText(if (showFiles) R.string.files_intro else R.string.intro)
         scanButton.setText(if (showFiles) R.string.files_scan_button else R.string.scan_gallery)
         list.adapter = if (showFiles) fileAdapter else adapter
@@ -421,24 +458,24 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     if (run != scanRun) return@runOnUiThread
-                    fileGroups = result.groups
+                    duplicateFiles = result.duplicates
                     indexedFileCount = result.indexedFileCount
                     filesHaveBeenScanned = true
                     scanButton.isEnabled = true
                     setScanning(false)
                     stopScanNotification()
-                    val summary = getString(R.string.files_scan_summary, indexedFileCount, fileGroups.size)
+                    val summary = getString(R.string.files_scan_summary, indexedFileCount, duplicateFiles.size)
                     status.text = summary
                     renderFiles()
                     if (manual) {
                         val title = when {
                             indexedFileCount == 0 -> getString(R.string.files_empty_title)
-                            fileGroups.isEmpty() -> getString(R.string.files_no_duplicates_title)
+                            duplicateFiles.isEmpty() -> getString(R.string.files_no_duplicates_title)
                             else -> getString(R.string.refresh_complete_title)
                         }
                         val message = when {
                             indexedFileCount == 0 -> getString(R.string.files_empty_message)
-                            fileGroups.isEmpty() -> getString(R.string.files_no_duplicates_message, indexedFileCount)
+                            duplicateFiles.isEmpty() -> getString(R.string.files_no_duplicates_message, indexedFileCount)
                             else -> summary
                         }
                         AlertDialog.Builder(this)
@@ -464,13 +501,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderFiles() {
         val rows = ArrayList<FileRow>()
-        rows.add(FileRow.Heading(getString(R.string.files_section_title, fileGroups.size), true))
+        rows.add(FileRow.Heading(getString(R.string.files_section_title, duplicateFiles.size), true))
         rows.add(FileRow.Heading(getString(R.string.files_section_explanation), true))
-        fileGroups.forEachIndexed { index, group ->
-            rows.add(FileRow.Heading(getString(R.string.files_group_title, index + 1, group.files.size), false))
-            group.files.forEachIndexed { fileIndex, file -> rows.add(FileRow.Item(file, newest = fileIndex == 0)) }
+        val sortedFiles = if (sortingFilesBySize) {
+            duplicateFiles.sortedWith(compareByDescending<ScannedFile> { it.sizeBytes }.thenByDescending { it.modifiedAtMillis })
+        } else {
+            duplicateFiles.sortedWith(compareByDescending<ScannedFile> { it.modifiedAtMillis }.thenByDescending { it.sizeBytes })
         }
-        if (fileGroups.isEmpty()) {
+        sortedFiles.forEach { rows.add(FileRow.Item(it)) }
+        if (duplicateFiles.isEmpty()) {
             val message = if (filesHaveBeenScanned) R.string.files_none_in_category else R.string.files_not_scanned
             rows.add(FileRow.Heading(getString(message), true))
         }
@@ -501,10 +540,11 @@ class MainActivity : AppCompatActivity() {
                 setScanning(false)
                 if (deleted > 0) {
                     val deletedSet = deletedFiles.toSet()
-                    fileGroups = fileGroups.mapNotNull { group ->
-                        val remaining = group.files.filterNot { deletedSet.contains(it.file) }
-                        if (remaining.size > 1) DuplicateFileGroup(remaining) else null
-                    }.sortedByDescending { it.files.first().modifiedAtMillis }
+                    duplicateFiles = duplicateFiles.filterNot { deletedSet.contains(it.file) }
+                        .groupBy { it.sha256 }
+                        .values
+                        .filter { it.size > 1 }
+                        .flatMap { files -> files.map { it.copy(duplicateCount = files.size) } }
                     indexedFileCount = (indexedFileCount - deleted).coerceAtLeast(0)
                     selectedFiles.removeAll(deletedSet)
                     status.text = getString(R.string.files_delete_success_status)
@@ -1058,17 +1098,15 @@ class MainActivity : AppCompatActivity() {
             }
             val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val name = text("", 14, true).apply { setTextColor(ink); maxLines = 2 }
-            val newest = TextView(this@MainActivity).apply {
-                text = getString(R.string.files_newest_badge)
+            val duplicateBadge = TextView(this@MainActivity).apply {
                 textSize = 11f
                 setTextColor(brandGreen)
                 background = rounded(0xFFDCEFE8.toInt(), 8, 0)
                 setPadding(dp(7), dp(3), dp(7), dp(3))
-                visibility = View.GONE
             }
             val metadata = text("", 11, false).apply { setTextColor(supporting); maxLines = 2 }
             details.addView(name)
-            details.addView(newest, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+            details.addView(duplicateBadge, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
             details.addView(metadata, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             card.addView(check, LinearLayout.LayoutParams(dp(42), -2))
             card.addView(details, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
@@ -1080,7 +1118,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(dp(8), dp(4), dp(8), dp(4))
             }
             card.addView(open, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-            return FileItemHolder(card, check, name, newest, metadata, open)
+            return FileItemHolder(card, check, name, duplicateBadge, metadata, open)
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -1102,14 +1140,14 @@ class MainActivity : AppCompatActivity() {
             view: View,
             private val check: CheckBox,
             private val name: TextView,
-            private val newest: TextView,
+            private val duplicateBadge: TextView,
             private val metadata: TextView,
             private val open: Button
         ) : RecyclerView.ViewHolder(view) {
             fun bind(row: FileRow.Item) {
                 val scanned = row.file
                 name.text = scanned.name
-                newest.visibility = if (row.newest) View.VISIBLE else View.GONE
+                duplicateBadge.text = getString(R.string.files_duplicate_badge, scanned.duplicateCount)
                 val locale = resources.configuration.locales[0]
                 val date = if (scanned.modifiedAtMillis > 0) {
                     DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale)
