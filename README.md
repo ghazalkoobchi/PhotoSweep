@@ -1,10 +1,10 @@
-# Duplio
+# DuplioClean
 
 [![Build Android APK](https://github.com/ghazalkoobchi/PhotoSweep/actions/workflows/build-apk.yml/badge.svg)](https://github.com/ghazalkoobchi/PhotoSweep/actions/workflows/build-apk.yml)
 
-**Duplio** is an offline Android app for finding exact duplicate files, duplicate photos, and visually similar photos. Scanning and comparison run on the device; personal files and photos are not uploaded to a Duplio server.
+**DuplioClean** is an offline Android app for finding exact duplicate files, duplicate photos, and visually similar photos. Scanning and comparison run on the device; personal files and photos are not uploaded to a DuplioClean server.
 
-> Duplio is an independent project. The Android package ID is currently `com.photosweep.app` to preserve compatibility with existing installations.
+> DuplioClean is an independent project. Its Android package ID is `com.duplioclean.app`. This package identity is distinct from earlier `com.photosweep.app` builds, so Android treats it as a separate app rather than an in-place update.
 
 ## Features
 
@@ -19,7 +19,7 @@
 
 ### Photos
 
-1. Duplio queries image metadata from MediaStore, including the content URI, dimensions, file size, and capture or modification time.
+1. DuplioClean queries image metadata from MediaStore, including the content URI, dimensions, file size, and capture or modification time.
 2. It creates a small image fingerprint and calculates SHA-256 from the image bytes. Identical SHA-256 values are classified as exact duplicates.
 3. Images that are not exact duplicates are compared with perceptual hashes (dHash, average hash, and pHash), aspect ratio, and capture-time distance. Matching images are placed in visually similar groups.
 4. Groups are ordered by the newest capture time in each group. A quality score based on sharpness, exposure, contrast, resolution, and colorfulness suggests an image to keep; it is not an AI judgment.
@@ -28,16 +28,20 @@ Visual similarity is a heuristic. Different images can look alike, and edited or
 
 ### Files
 
-Duplio filters for recognized document types and a safe allowlist of common downloads. It excludes hidden paths, Android paths, and executable or installable file types. Files with different sizes cannot be exact duplicates, so size is used as a quick pre-filter. Files with matching sizes are hashed with SHA-256; only matching hashes are reported as exact duplicates. The file list itself is not grouped, but each row reports how many identical copies were found.
+DuplioClean filters for recognized document types and a safe allowlist of common downloads. It excludes hidden paths, Android paths, and executable or installable file types. Files with different sizes cannot be exact duplicates, so size is used as a quick pre-filter. Files with matching sizes are hashed with SHA-256; only matching hashes are reported as exact duplicates. The file list itself is not grouped, but each row reports how many identical copies were found.
 
 ## Privacy and Android permissions
 
 - Photo scanning uses Android's MediaStore and requires photo access. Android can limit access to selected photos if the user grants partial access.
-- File scanning requests Android's special **All files access** permission so Duplio can inspect eligible files in shared storage. App-private directories are not accessible, and Duplio deliberately skips hidden paths and all `Android` directories.
+- File scanning requests Android's special **All files access** permission so DuplioClean can inspect eligible files in shared storage. App-private directories are not accessible, and DuplioClean deliberately skips hidden paths and all `Android` directories.
 - Deleting photos uses Android's user-confirmed MediaStore deletion flow. File deletion is limited to the selected eligible files.
-- File opening uses a `FileProvider` URI and grants read access to the chosen viewer. Duplio does not send files to a server.
+- File opening uses a `FileProvider` URI and grants read access to the chosen viewer. DuplioClean does not send files to a server.
 
 These permissions are sensitive and can be restricted by app stores. Google Play requires a declaration and approval when an app requests `MANAGE_EXTERNAL_STORAGE`; apps targeting Android 13+ that request `READ_MEDIA_IMAGES` must also justify why the system photo picker is insufficient. Reviewers assess whether narrower platform APIs can support the core feature, so store approval is not guaranteed. See [Google Play's All files access policy](https://support.google.com/googleplay/android-developer/answer/10467955) and [photo and video permission guidance](https://support.google.com/googleplay/android-developer/answer/16558241).
+
+## Account, quota, and purchase verification roadmap
+
+Google sign-in can identify the user, but the monthly allowance must be stored and enforced by a trusted backend so reinstalling the app does not reset usage. Firebase Authentication alone does not verify store payments. Google Play, Bazaar, and Myket purchases must each be validated with the respective store's purchase data through a trusted server before a license is granted. These account and payment features are not implemented yet.
 
 ## Project structure
 
@@ -65,14 +69,14 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ### Build with GitHub Actions
 
 1. Push a commit to `main` or `master`, or start **Build Android APK** manually from the repository's **Actions** tab.
-2. Open the successful workflow run and download the `Duplio-debug-APK` artifact.
+2. Open the successful workflow run and download the `DuplioClean-debug-APK` artifact.
 3. Extract the archive and install `app-debug.apk` on an Android device.
 
 The Actions artifact is a **debug APK for testing**, not a Play Store release. A store release needs a release signing setup and the store's required package format and declarations.
 
 ## Versioning and signing
 
-The current app version is **1.6** (`versionCode` **7**). Android accepts an in-place update only when the package ID matches, the signing certificate matches, and the new `versionCode` is higher.
+The current app version is **1.7** (`versionCode` **8**). Android accepts an in-place update only when the package ID matches, the signing certificate matches, and the new `versionCode` is higher.
 
 The workflow accepts `ANDROID_KEYSTORE_BASE64` as a GitHub Actions repository secret to reuse a signing keystore for debug builds. Without that secret, each clean runner creates a temporary debug key; APKs built on different runs may not install as updates over one another. Never commit a keystore, upload it as an Actions artifact, or store it in an Actions cache.
 
@@ -92,7 +96,7 @@ No license has been added yet. Until the project owner chooses one, the source i
 
 ## معرفی فارسی
 
-**Duplio** یک اپ اندرویدی آفلاین برای پیدا کردن عکس‌های تکراری، عکس‌های مشابه و فایل‌های تکراری است. پردازش روی گوشی انجام می‌شود و فایل‌ها یا عکس‌های شخصی به سرور Duplio فرستاده نمی‌شوند.
+**DuplioClean** یک اپ اندرویدی آفلاین برای پیدا کردن عکس‌های تکراری، عکس‌های مشابه و فایل‌های تکراری است. پردازش روی گوشی انجام می‌شود و فایل‌ها یا عکس‌های شخصی به سرور DuplioClean فرستاده نمی‌شوند.
 
 - عکس‌های یکسان با SHA-256 و عکس‌های مشابه با هش تصویری، نسبت ابعاد و فاصلهٔ زمانی تقریبی تشخیص داده می‌شوند.
 - فایل‌های مجاز ابتدا بر اساس اندازه و سپس با SHA-256 مقایسه می‌شوند. فقط فایل‌هایی که محتوای بایتی یکسان دارند تکراری محسوب می‌شوند.

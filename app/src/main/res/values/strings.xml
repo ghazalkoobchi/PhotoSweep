@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Duplio</string>
+    <string name="app_name">DuplioClean</string>
     <string name="menu_content_description">باز کردن منوی زبان</string>
     <string name="language_menu_title">زبان برنامه</string>
     <string name="language_persian">فارسی</string>
@@ -12,12 +12,12 @@
     <string name="delete_selected">حذف انتخاب‌شده‌ها (%1$d)</string>
     <string name="delete_success_status">عکس‌ها با موفقیت حذف شدند و فهرست به‌روز شد.</string>
     <string name="delete_success_title">حذف انجام شد</string>
-    <string name="delete_success_message">%1$d عکس از گالری حذف شد و از فهرست Duplio کنار رفت. برای پیدا کردن عکس‌های جدید، «بررسی / به‌روزرسانی گالری» را بزن.</string>
+    <string name="delete_success_message">%1$d عکس از گالری حذف شد و از فهرست DuplioClean کنار رفت. برای پیدا کردن عکس‌های جدید، «بررسی / به‌روزرسانی گالری» را بزن.</string>
     <string name="got_it">متوجه شدم</string>
     <string name="delete_cancelled">حذف لغو شد؛ عکس‌ها هنوز در فهرست هستند.</string>
     <string name="permission_full_status">برای بررسی همهٔ عکس‌ها، دسترسی کامل به تصاویر را فعال کن.</string>
     <string name="permission_full_title">دسترسی کامل به عکس‌ها</string>
-    <string name="permission_full_message">در حال حاضر فقط عکس‌هایی که جداگانه انتخاب کرده‌ای در دسترس‌اند. برای پیدا کردن همهٔ عکس‌ها و اسکرین‌شات‌ها، در تنظیمات مجوز Duplio گزینهٔ «اجازهٔ دسترسی به همهٔ عکس‌ها» را انتخاب کن.</string>
+    <string name="permission_full_message">در حال حاضر فقط عکس‌هایی که جداگانه انتخاب کرده‌ای در دسترس‌اند. برای پیدا کردن همهٔ عکس‌ها و اسکرین‌شات‌ها، در تنظیمات مجوز DuplioClean گزینهٔ «اجازهٔ دسترسی به همهٔ عکس‌ها» را انتخاب کن.</string>
     <string name="open_settings">رفتن به تنظیمات</string>
     <string name="later">بعداً</string>
     <string name="status_listing">در حال فهرست‌کردن عکس‌های گالری…</string>
@@ -29,7 +29,7 @@
     <string name="gallery_empty_title">عکسی پیدا نشد</string>
     <string name="no_matches_title">عکس تکراری یا مشابهی پیدا نشد</string>
     <string name="refresh_complete_title">به‌روزرسانی تمام شد</string>
-    <string name="gallery_empty_message">در MediaStore عکسی برای بررسی پیدا نشد. اگر گالری گوشی عکس دارد، دسترسی کامل Duplio به عکس‌ها را بررسی کن.</string>
+    <string name="gallery_empty_message">در MediaStore عکسی برای بررسی پیدا نشد. اگر گالری گوشی عکس دارد، دسترسی کامل DuplioClean به عکس‌ها را بررسی کن.</string>
     <string name="no_matches_message">بررسی %1$d عکس تمام شد؛ مورد تکراری یا مشابهی پیدا نشد.%2$s</string>
     <string name="okay">باشه</string>
     <string name="scan_failed">بررسی کامل نشد. مجوز گالری را بررسی کن و دوباره تلاش کن.</string>
@@ -50,7 +50,7 @@
     <string name="enlarge_photo">نمایش بزرگ عکس</string>
     <string name="view_photo_named">نمایش بزرگ %1$s</string>
     <string name="image_file_unreadable">فایل عکس قابل خواندن نیست</string>
-    <string name="scan_notification_channel">بررسی Duplio</string>
+    <string name="scan_notification_channel">بررسی DuplioClean</string>
     <string name="notification_preparing">در حال آماده‌سازی اسکن…</string>
     <string name="notification_scanning">در حال بررسی عکس‌ها: %1$d از %2$d</string>
     <string name="notification_listing">در حال فهرست‌کردن عکس‌های گالری…</string>
@@ -61,20 +61,20 @@
     <string name="account_guest_label">مهمان • بدون ورود</string>
     <string name="account_google_action">ورود یا ساخت حساب با Google</string>
     <string name="account_google_title">ورود با Google</string>
-    <string name="account_setup_required_message">برای فعال‌شدن ورود با Google و همگام‌سازی سهمیهٔ ماهانه، ابتدا باید سرویس Firebase برای Duplio پیکربندی شود.</string>
+    <string name="account_setup_required_message">برای فعال‌شدن ورود با Google و همگام‌سازی سهمیهٔ ماهانه، ابتدا باید سرویس Firebase برای DuplioClean پیکربندی شود.</string>
     <string name="account_avatar_description">تصویر حساب کاربری</string>
     <string name="language_icon_description">تغییر زبان</string>
     <string name="files_intro">اسناد و فایل‌های دانلودی تکراری را پیدا کن و خودت انتخاب کن چه چیزی حذف شود.</string>
     <string name="files_access_status">برای بررسی فایل‌ها، دسترسی «مدیریت همهٔ فایل‌ها» را فعال کن.</string>
     <string name="files_access_title">دسترسی به فایل‌های گوشی</string>
-    <string name="files_access_message">برای بررسی اسناد و فایل‌های دانلودی در حافظهٔ مشترک، Duplio به مجوز «مدیریت همهٔ فایل‌ها» نیاز دارد. این مجوز را در صفحهٔ تنظیمات بعدی فعال کن. فایل‌های اجرایی و پوشه‌های خصوصی برنامه‌ها بررسی نمی‌شوند.</string>
+    <string name="files_access_message">برای بررسی اسناد و فایل‌های دانلودی در حافظهٔ مشترک، DuplioClean به مجوز «مدیریت همهٔ فایل‌ها» نیاز دارد. این مجوز را در صفحهٔ تنظیمات بعدی فعال کن. فایل‌های اجرایی و پوشه‌های خصوصی برنامه‌ها بررسی نمی‌شوند.</string>
     <string name="files_access_action">رفتن به تنظیمات دسترسی</string>
     <string name="files_scan_button">بررسی / به‌روزرسانی فایل‌ها</string>
     <string name="files_listing_status">در حال فهرست‌کردن فایل‌های حافظه…</string>
     <string name="files_hashing_status">در حال مقایسهٔ فایل‌های هم‌اندازه: %1$d از %2$d</string>
     <string name="files_scan_summary">بررسی تمام شد: %1$d فایل مجاز بررسی شد و %2$d فایل تکراری پیدا شد.</string>
     <string name="files_empty_title">فایلی برای بررسی پیدا نشد</string>
-    <string name="files_empty_message">در حافظهٔ مشترک فایلی برای بررسی پیدا نشد. دسترسی Duplio به فایل‌ها را بررسی کن.</string>
+    <string name="files_empty_message">در حافظهٔ مشترک فایلی برای بررسی پیدا نشد. دسترسی DuplioClean به فایل‌ها را بررسی کن.</string>
     <string name="files_no_duplicates_title">فایل تکراری پیدا نشد</string>
     <string name="files_no_duplicates_message">بررسی %1$d فایل مجاز تمام شد؛ فایل تکراری‌ای پیدا نشد.</string>
     <string name="files_scan_failed">بررسی فایل‌ها کامل نشد. مجوز دسترسی به فایل‌ها را بررسی کن و دوباره تلاش کن.</string>
@@ -91,7 +91,7 @@
     <string name="files_delete_selected">حذف فایل‌های انتخاب‌شده (%1$d)</string>
     <string name="files_delete_success_status">فایل‌ها با موفقیت حذف شدند و فهرست به‌روز شد.</string>
     <string name="files_delete_success_title">حذف فایل‌ها انجام شد</string>
-    <string name="files_delete_success_message">%1$d فایل از حافظه حذف شد و از فهرست Duplio کنار رفت. برای پیدا کردن فایل‌های جدید، «بررسی / به‌روزرسانی فایل‌ها» را بزن.</string>
+    <string name="files_delete_success_message">%1$d فایل از حافظه حذف شد و از فهرست DuplioClean کنار رفت. برای پیدا کردن فایل‌های جدید، «بررسی / به‌روزرسانی فایل‌ها» را بزن.</string>
     <string name="files_delete_cancelled">حذف لغو شد؛ فایل‌ها هنوز در فهرست هستند.</string>
     <string name="files_delete_failed">حذف %1$d فایل ممکن نشد. ممکن است بعضی فایل‌ها در دسترس نباشند.</string>
     <string name="files_delete_confirm_title">حذف فایل‌های انتخاب‌شده؟</string>

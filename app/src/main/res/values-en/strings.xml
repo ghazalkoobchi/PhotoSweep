@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Duplio</string>
+    <string name="app_name">DuplioClean</string>
     <string name="menu_content_description">Open language menu</string>
     <string name="language_menu_title">App language</string>
     <string name="language_persian">فارسی</string>
@@ -12,12 +12,12 @@
     <string name="delete_selected">Delete selected (%1$d)</string>
     <string name="delete_success_status">Photos deleted successfully; the list has been updated.</string>
     <string name="delete_success_title">Deletion complete</string>
-    <string name="delete_success_message">%1$d photos were deleted from your gallery and removed from Duplio. To find new photos, tap “Scan / refresh gallery”.</string>
+    <string name="delete_success_message">%1$d photos were deleted from your gallery and removed from DuplioClean. To find new photos, tap “Scan / refresh gallery”.</string>
     <string name="got_it">Got it</string>
     <string name="delete_cancelled">Deletion was cancelled. The photos are still in the list.</string>
     <string name="permission_full_status">To scan all photos, allow access to all images.</string>
     <string name="permission_full_title">Full photo access required</string>
-    <string name="permission_full_message">Only the photos you selected are currently available. To find all photos and screenshots, open Duplio’s app permissions and choose “Allow access to all photos”.</string>
+    <string name="permission_full_message">Only the photos you selected are currently available. To find all photos and screenshots, open DuplioClean’s app permissions and choose “Allow access to all photos”.</string>
     <string name="open_settings">Open settings</string>
     <string name="later">Later</string>
     <string name="status_listing">Loading gallery photos…</string>
@@ -29,7 +29,7 @@
     <string name="gallery_empty_title">No photos found</string>
     <string name="no_matches_title">No duplicates or similar photos found</string>
     <string name="refresh_complete_title">Refresh complete</string>
-    <string name="gallery_empty_message">MediaStore returned no photos to scan. If your gallery contains photos, check that Duplio has full photo access.</string>
+    <string name="gallery_empty_message">MediaStore returned no photos to scan. If your gallery contains photos, check that DuplioClean has full photo access.</string>
     <string name="no_matches_message">The scan of %1$d photos is complete. No duplicates or similar photos were found.%2$s</string>
     <string name="okay">OK</string>
     <string name="scan_failed">The scan could not be completed. Check gallery access and try again.</string>
@@ -50,7 +50,7 @@
     <string name="enlarge_photo">View photo larger</string>
     <string name="view_photo_named">View %1$s larger</string>
     <string name="image_file_unreadable">The image file could not be read.</string>
-    <string name="scan_notification_channel">Duplio scan</string>
+    <string name="scan_notification_channel">DuplioClean scan</string>
     <string name="notification_preparing">Preparing scan…</string>
     <string name="notification_scanning">Scanning photos: %1$d of %2$d</string>
     <string name="notification_listing">Loading gallery photos…</string>
@@ -61,20 +61,20 @@
     <string name="account_guest_label">Guest • not signed in</string>
     <string name="account_google_action">Sign in or create a Google account</string>
     <string name="account_google_title">Google sign-in</string>
-    <string name="account_setup_required_message">Google sign-in and monthly quota sync will be available after Firebase is configured for Duplio.</string>
+    <string name="account_setup_required_message">Google sign-in and monthly quota sync will be available after Firebase is configured for DuplioClean.</string>
     <string name="account_avatar_description">Account profile</string>
     <string name="language_icon_description">Change language</string>
     <string name="files_intro">Find duplicate documents and downloads, then choose what to remove.</string>
     <string name="files_access_status">Allow “Manage all files” access to scan files.</string>
     <string name="files_access_title">Access to files</string>
-    <string name="files_access_message">Duplio needs “Manage all files” access to scan documents and downloads in shared storage. Enable it on the next settings screen. Executable files and private app folders are excluded.</string>
+    <string name="files_access_message">DuplioClean needs “Manage all files” access to scan documents and downloads in shared storage. Enable it on the next settings screen. Executable files and private app folders are excluded.</string>
     <string name="files_access_action">Open access settings</string>
     <string name="files_scan_button">Scan / refresh files</string>
     <string name="files_listing_status">Listing files in shared storage…</string>
     <string name="files_hashing_status">Comparing same-size files: %1$d of %2$d</string>
     <string name="files_scan_summary">Scan complete: checked %1$d eligible files and found %2$d duplicate files.</string>
     <string name="files_empty_title">No files to scan</string>
-    <string name="files_empty_message">No files were found in shared storage. Check Duplio’s file access permission.</string>
+    <string name="files_empty_message">No files were found in shared storage. Check DuplioClean’s file access permission.</string>
     <string name="files_no_duplicates_title">No duplicate files found</string>
     <string name="files_no_duplicates_message">The scan of %1$d eligible files is complete. No duplicates were found.</string>
     <string name="files_scan_failed">The file scan could not be completed. Check file access and try again.</string>
@@ -91,7 +91,7 @@
     <string name="files_delete_selected">Delete selected files (%1$d)</string>
     <string name="files_delete_success_status">Files deleted successfully; the list has been updated.</string>
     <string name="files_delete_success_title">Files deleted</string>
-    <string name="files_delete_success_message">%1$d files were deleted from storage and removed from Duplio. To find new files, tap “Scan / refresh files”.</string>
+    <string name="files_delete_success_message">%1$d files were deleted from storage and removed from DuplioClean. To find new files, tap “Scan / refresh files”.</string>
     <string name="files_delete_cancelled">Deletion was cancelled. The files are still in the list.</string>
     <string name="files_delete_failed">Could not delete %1$d files. Some files may no longer be accessible.</string>
     <string name="files_delete_confirm_title">Delete selected files?</string>

@@ -1,4 +1,4 @@
-package com.photosweep.app
+package com.duplioclean.app
 
 import java.io.File
 import java.io.FileInputStream

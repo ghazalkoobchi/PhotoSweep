@@ -1,5 +1,4 @@
 <resources>
-    <color name="ic_launcher_background">#4315C7</color>
     <color name="duplio_background">#F4F6F5</color>
     <color name="duplio_surface">#FFFFFF</color>
     <color name="duplio_mint">#E2EEEA</color>

@@ -1,4 +1,4 @@
-package com.photosweep.app
+package com.duplioclean.app
 
 import android.content.Context
 import android.content.res.Configuration

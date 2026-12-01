@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.photosweep.app"
+    namespace = "com.duplioclean.app"
     compileSdk = 35
 
     compileOptions {
@@ -17,11 +17,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.photosweep.app"
+        applicationId = "com.duplioclean.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
     }
 }
 

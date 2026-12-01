@@ -1,4 +1,4 @@
-package com.photosweep.app
+package com.duplioclean.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -64,7 +64,7 @@ class GalleryScanService : Service() {
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         builder.setSmallIcon(android.R.drawable.ic_menu_gallery)
-            .setContentTitle("Duplio")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(openApp)
             .setOngoing(true)
@@ -76,8 +76,8 @@ class GalleryScanService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val ACTION_PROGRESS = "com.photosweep.app.action.SCAN_PROGRESS"
-        const val ACTION_STOP = "com.photosweep.app.action.STOP_SCAN_NOTIFICATION"
+        const val ACTION_PROGRESS = "com.duplioclean.app.action.SCAN_PROGRESS"
+        const val ACTION_STOP = "com.duplioclean.app.action.STOP_SCAN_NOTIFICATION"
         const val EXTRA_DONE = "done"
         const val EXTRA_TOTAL = "total"
         const val EXTRA_IS_FILES = "is_files"

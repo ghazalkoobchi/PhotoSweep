@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Duplio</string>
+    <string name="app_name">DuplioClean</string>
     <string name="menu_content_description">Abrir menú de idioma</string>
     <string name="language_menu_title">Idioma de la aplicación</string>
     <string name="language_persian">فارسی</string>
@@ -12,12 +12,12 @@
     <string name="delete_selected">Eliminar seleccionadas (%1$d)</string>
     <string name="delete_success_status">Las fotos se eliminaron correctamente y la lista se actualizó.</string>
     <string name="delete_success_title">Eliminación completada</string>
-    <string name="delete_success_message">Se eliminaron %1$d fotos de la galería y de Duplio. Para buscar fotos nuevas, pulsa «Analizar / actualizar galería».</string>
+    <string name="delete_success_message">Se eliminaron %1$d fotos de la galería y de DuplioClean. Para buscar fotos nuevas, pulsa «Analizar / actualizar galería».</string>
     <string name="got_it">Entendido</string>
     <string name="delete_cancelled">Se canceló la eliminación. Las fotos siguen en la lista.</string>
     <string name="permission_full_status">Para analizar todas las fotos, permite el acceso a todas las imágenes.</string>
     <string name="permission_full_title">Se necesita acceso completo a las fotos</string>
-    <string name="permission_full_message">Por ahora, solo están disponibles las fotos que seleccionaste. Para encontrar todas las fotos y capturas de pantalla, abre los permisos de Duplio y selecciona «Permitir acceso a todas las fotos».</string>
+    <string name="permission_full_message">Por ahora, solo están disponibles las fotos que seleccionaste. Para encontrar todas las fotos y capturas de pantalla, abre los permisos de DuplioClean y selecciona «Permitir acceso a todas las fotos».</string>
     <string name="open_settings">Abrir ajustes</string>
     <string name="later">Más tarde</string>
     <string name="status_listing">Cargando fotos de la galería…</string>
@@ -29,7 +29,7 @@
     <string name="gallery_empty_title">No se encontraron fotos</string>
     <string name="no_matches_title">No se encontraron duplicados ni fotos parecidas</string>
     <string name="refresh_complete_title">Actualización completada</string>
-    <string name="gallery_empty_message">MediaStore no encontró fotos para analizar. Si la galería contiene fotos, comprueba que Duplio tenga acceso completo a ellas.</string>
+    <string name="gallery_empty_message">MediaStore no encontró fotos para analizar. Si la galería contiene fotos, comprueba que DuplioClean tenga acceso completo a ellas.</string>
     <string name="no_matches_message">Se analizaron %1$d fotos y no se encontraron duplicados ni fotos parecidas.%2$s</string>
     <string name="okay">Aceptar</string>
     <string name="scan_failed">No se pudo completar el análisis. Comprueba el acceso a la galería e inténtalo de nuevo.</string>
@@ -50,7 +50,7 @@
     <string name="enlarge_photo">Ampliar foto</string>
     <string name="view_photo_named">Ampliar %1$s</string>
     <string name="image_file_unreadable">No se pudo leer el archivo de imagen.</string>
-    <string name="scan_notification_channel">Análisis de Duplio</string>
+    <string name="scan_notification_channel">Análisis de DuplioClean</string>
     <string name="notification_preparing">Preparando el análisis…</string>
     <string name="notification_scanning">Analizando fotos: %1$d de %2$d</string>
     <string name="notification_listing">Cargando fotos de la galería…</string>
@@ -61,20 +61,20 @@
     <string name="account_guest_label">Invitado • sesión no iniciada</string>
     <string name="account_google_action">Iniciar sesión o crear cuenta con Google</string>
     <string name="account_google_title">Inicio de sesión con Google</string>
-    <string name="account_setup_required_message">El inicio de sesión con Google y la sincronización del límite mensual estarán disponibles cuando se configure Firebase para Duplio.</string>
+    <string name="account_setup_required_message">El inicio de sesión con Google y la sincronización del límite mensual estarán disponibles cuando se configure Firebase para DuplioClean.</string>
     <string name="account_avatar_description">Perfil de la cuenta</string>
     <string name="language_icon_description">Cambiar idioma</string>
     <string name="files_intro">Encuentra documentos y descargas duplicados y elige cuáles quieres eliminar.</string>
     <string name="files_access_status">Permite «Gestionar todos los archivos» para analizar el almacenamiento.</string>
     <string name="files_access_title">Acceso a los archivos</string>
-    <string name="files_access_message">Duplio necesita el permiso «Gestionar todos los archivos» para analizar documentos y descargas del almacenamiento compartido. Actívalo en la siguiente pantalla. Se excluyen los ejecutables y las carpetas privadas de las aplicaciones.</string>
+    <string name="files_access_message">DuplioClean necesita el permiso «Gestionar todos los archivos» para analizar documentos y descargas del almacenamiento compartido. Actívalo en la siguiente pantalla. Se excluyen los ejecutables y las carpetas privadas de las aplicaciones.</string>
     <string name="files_access_action">Abrir ajustes de acceso</string>
     <string name="files_scan_button">Analizar / actualizar archivos</string>
     <string name="files_listing_status">Buscando archivos en el almacenamiento compartido…</string>
     <string name="files_hashing_status">Comparando archivos del mismo tamaño: %1$d de %2$d</string>
     <string name="files_scan_summary">Análisis completado: se revisaron %1$d archivos permitidos y se encontraron %2$d archivos duplicados.</string>
     <string name="files_empty_title">No hay archivos para analizar</string>
-    <string name="files_empty_message">No se encontraron archivos en el almacenamiento compartido. Comprueba el permiso de acceso a archivos de Duplio.</string>
+    <string name="files_empty_message">No se encontraron archivos en el almacenamiento compartido. Comprueba el permiso de acceso a archivos de DuplioClean.</string>
     <string name="files_no_duplicates_title">No se encontraron archivos duplicados</string>
     <string name="files_no_duplicates_message">Se analizaron %1$d archivos permitidos y no se encontraron duplicados.</string>
     <string name="files_scan_failed">No se pudo completar el análisis de archivos. Comprueba el acceso e inténtalo de nuevo.</string>
@@ -91,7 +91,7 @@
     <string name="files_delete_selected">Eliminar archivos seleccionados (%1$d)</string>
     <string name="files_delete_success_status">Los archivos se eliminaron correctamente y la lista se actualizó.</string>
     <string name="files_delete_success_title">Archivos eliminados</string>
-    <string name="files_delete_success_message">Se eliminaron %1$d archivos del almacenamiento y de Duplio. Para buscar archivos nuevos, pulsa «Analizar / actualizar archivos».</string>
+    <string name="files_delete_success_message">Se eliminaron %1$d archivos del almacenamiento y de DuplioClean. Para buscar archivos nuevos, pulsa «Analizar / actualizar archivos».</string>
     <string name="files_delete_cancelled">Se canceló la eliminación. Los archivos siguen en la lista.</string>
     <string name="files_delete_failed">No se pudieron eliminar %1$d archivos. Es posible que algunos ya no estén disponibles.</string>
     <string name="files_delete_confirm_title">¿Eliminar los archivos seleccionados?</string>
