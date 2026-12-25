@@ -4,8 +4,8 @@ package com.duplioclean.app.auth
 sealed interface AuthState {
     data object Loading : AuthState
     data object Anonymous : AuthState
-    data object Google : AuthState
-    data object Email : AuthState
+    data class Google(val email: String?) : AuthState
+    data class Email(val email: String?) : AuthState
     data object SignedOut : AuthState
     data class Error(val cause: Throwable) : AuthState {
         val isNetworkError: Boolean

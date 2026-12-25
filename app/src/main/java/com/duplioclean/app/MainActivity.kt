@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ImageButton
@@ -34,6 +35,7 @@ import android.widget.ProgressBar
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.text.format.Formatter
+import android.text.InputType
 import android.webkit.MimeTypeMap
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +48,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.duplioclean.app.auth.AuthRepository
+import com.duplioclean.app.auth.AuthOperationResult
+import com.duplioclean.app.auth.AuthInputException
 import com.duplioclean.app.auth.AuthState
 import java.text.DateFormat
 import java.util.Date
@@ -432,28 +436,39 @@ class MainActivity : AppCompatActivity() {
         profileRow.addView(profileText, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         panel.addView(profileRow)
 
-        val accountButton = Button(this).apply {
-            text = getString(
-                if (accountAuthState is AuthState.Error || accountAuthState == AuthState.SignedOut) {
-                    R.string.account_retry
-                } else {
-                    R.string.account_google_action
-                }
-            )
-            styleButton(this, brandGreen, Color.WHITE)
-            setOnClickListener {
-                if (accountAuthState is AuthState.Error || accountAuthState == AuthState.SignedOut) {
-                    authRepository.retry()
-                } else {
-                    drawer.dismiss()
-                    showAccountSetupMessage()
+        addAccountAction(panel, R.string.account_continue_google, primary = true) {
+            drawer.dismiss()
+            val progress = showAuthProgressDialog()
+            authRepository.signInWithGoogle(this, linkAnonymousUser = true) { result ->
+                progress.dismiss()
+                handleAuthOperation(result, R.string.auth_google_success) {
+                    val retryProgress = showAuthProgressDialog()
+                    authRepository.signInWithGoogle(this, linkAnonymousUser = false) { retryResult ->
+                        retryProgress.dismiss()
+                        handleAuthOperation(retryResult, R.string.auth_google_success)
+                    }
                 }
             }
         }
-        panel.addView(accountButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
-            topMargin = dp(4)
-            bottomMargin = dp(8)
-        })
+        addAccountAction(panel, R.string.account_sign_in_email) { showEmailDialog(createAccount = false) }
+        addAccountAction(panel, R.string.account_create_account) { showEmailDialog(createAccount = true) }
+        addAccountAction(panel, R.string.account_forgot_password) { showPasswordResetDialog() }
+
+        when (accountAuthState) {
+            AuthState.Anonymous -> addAccountAction(panel, R.string.account_continue_guest) { drawer.dismiss() }
+            AuthState.SignedOut, is AuthState.Error -> addAccountAction(panel, R.string.account_retry) {
+                authRepository.retryGuestSignIn()
+            }
+            is AuthState.Google, is AuthState.Email -> addAccountAction(panel, R.string.account_sign_out) {
+                drawer.dismiss()
+                val progress = showAuthProgressDialog()
+                authRepository.signOutToGuest { result ->
+                    progress.dismiss()
+                    handleAuthOperation(result, R.string.auth_signed_out)
+                }
+            }
+            else -> Unit
+        }
 
         drawer.setContentView(panel)
         drawer.setCanceledOnTouchOutside(true)
@@ -496,10 +511,203 @@ class MainActivity : AppCompatActivity() {
         panel.addView(item, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(8) })
     }
 
-    private fun showAccountSetupMessage() {
+    private fun addAccountAction(
+        panel: LinearLayout,
+        labelResource: Int,
+        primary: Boolean = false,
+        onClick: () -> Unit
+    ) {
+        val button = Button(this).apply {
+            text = getString(labelResource)
+            styleButton(this, if (primary) brandGreen else 0xFFE2EEEA.toInt(), if (primary) Color.WHITE else ink)
+            setOnClickListener { onClick() }
+        }
+        panel.addView(button, LinearLayout.LayoutParams(-1, dp(46)).apply {
+            topMargin = dp(3)
+            bottomMargin = dp(3)
+        })
+    }
+
+    private fun showEmailDialog(createAccount: Boolean) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(4))
+        }
+        val emailField = EditText(this).apply {
+            hint = getString(R.string.auth_email_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine(true)
+            setAutofillHints("emailAddress")
+        }
+        val passwordField = EditText(this).apply {
+            hint = getString(R.string.auth_password_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setAutofillHints("password")
+        }
+        val progress = ProgressBar(this).apply { visibility = View.GONE }
+        val resultText = text("", 13, false).apply { setTextColor(supporting); visibility = View.GONE }
+        content.addView(emailField)
+        content.addView(passwordField)
+        content.addView(progress, LinearLayout.LayoutParams(dp(32), dp(32)).apply { gravity = Gravity.CENTER; topMargin = dp(8) })
+        content.addView(resultText)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (createAccount) R.string.account_create_account else R.string.account_sign_in_email)
+            .setView(content)
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(if (createAccount) R.string.auth_create_action else R.string.auth_sign_in_action, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val email = emailField.text?.toString().orEmpty()
+                val password = passwordField.text?.toString().orEmpty()
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+                    emailField.error = getString(R.string.auth_invalid_email)
+                    return@setOnClickListener
+                }
+                if (createAccount && password.length < 6) {
+                    passwordField.error = getString(R.string.auth_password_too_short)
+                    return@setOnClickListener
+                }
+                if (!createAccount && password.isBlank()) {
+                    passwordField.error = getString(R.string.auth_password_required)
+                    return@setOnClickListener
+                }
+
+                val submit = {
+                    progress.visibility = View.VISIBLE
+                    resultText.visibility = View.VISIBLE
+                    resultText.setText(R.string.auth_loading)
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                    val callback: (AuthOperationResult) -> Unit = { result ->
+                        progress.visibility = View.GONE
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        if (result == AuthOperationResult.Success) {
+                            dialog.dismiss()
+                            showAuthMessage(R.string.auth_success_title, if (createAccount) R.string.auth_registration_success else R.string.auth_email_success)
+                        } else {
+                            resultText.setText(authErrorMessage(result))
+                            if (result == AuthOperationResult.CredentialAlreadyInUse) {
+                                dialog.dismiss()
+                                showCredentialConflict { showEmailDialog(createAccount = false) }
+                            }
+                        }
+                    }
+                    if (createAccount) authRepository.registerWithEmail(email, password, callback)
+                    else authRepository.signInWithEmail(email, password, callback)
+                }
+
+                if (!createAccount && accountAuthState == AuthState.Anonymous) {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.auth_guest_switch_title)
+                        .setMessage(R.string.auth_guest_switch_message)
+                        .setNegativeButton(R.string.later, null)
+                        .setPositiveButton(R.string.auth_sign_in_action) { _, _ -> submit() }
+                        .show()
+                } else submit()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPasswordResetDialog() {
+        val emailField = EditText(this).apply {
+            hint = getString(R.string.auth_email_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine(true)
+            setAutofillHints("emailAddress")
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.account_forgot_password)
+            .setMessage(R.string.auth_reset_password_prompt)
+            .setView(emailField)
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(R.string.auth_send_reset, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val email = emailField.text?.toString().orEmpty()
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+                    emailField.error = getString(R.string.auth_invalid_email)
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                val progress = showAuthProgressDialog()
+                authRepository.sendPasswordReset(email) { result ->
+                    progress.dismiss()
+                    handleAuthOperation(result, R.string.auth_reset_sent)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAuthProgressDialog(): AlertDialog {
+        val progress = ProgressBar(this).apply { isIndeterminate = true }
+        val container = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(20), dp(24), dp(20))
+            addView(progress, LinearLayout.LayoutParams(dp(36), dp(36)))
+        }
+        return AlertDialog.Builder(this)
+            .setMessage(R.string.auth_loading)
+            .setView(container)
+            .setCancelable(false)
+            .create()
+            .also { it.show() }
+    }
+
+    private fun showCredentialConflict(signInExisting: () -> Unit) {
         AlertDialog.Builder(this)
-            .setTitle(R.string.account_options_title)
-            .setMessage(R.string.account_options_message)
+            .setTitle(R.string.auth_credential_conflict_title)
+            .setMessage(R.string.auth_credential_conflict_message)
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(R.string.auth_sign_in_existing) { _, _ -> signInExisting() }
+            .show()
+    }
+
+    private fun handleAuthOperation(
+        result: AuthOperationResult,
+        successMessage: Int,
+        onCredentialConflict: (() -> Unit)? = null
+    ) {
+        when (result) {
+            AuthOperationResult.Success -> showAuthMessage(R.string.auth_success_title, successMessage)
+            AuthOperationResult.Cancelled -> Unit
+            AuthOperationResult.Busy -> showAuthMessage(R.string.auth_error_title, R.string.auth_busy)
+            AuthOperationResult.NoCredential -> showAuthMessage(R.string.auth_error_title, R.string.auth_google_no_credential)
+            AuthOperationResult.CredentialAlreadyInUse -> {
+                if (onCredentialConflict != null) showCredentialConflict(onCredentialConflict)
+                else showAuthMessage(R.string.auth_credential_conflict_title, R.string.auth_credential_conflict_message)
+            }
+            is AuthOperationResult.Failure -> {
+                val message = when (result.cause) {
+                    is AuthInputException -> if (result.cause.input == AuthInputException.Input.EMAIL) R.string.auth_invalid_email else R.string.auth_password_too_short
+                    is com.google.firebase.FirebaseNetworkException, is java.io.IOException -> R.string.auth_network_error
+                    else -> R.string.auth_generic_error
+                }
+                showAuthMessage(R.string.auth_error_title, message)
+            }
+        }
+    }
+
+    private fun authErrorMessage(result: AuthOperationResult): String = when (result) {
+        AuthOperationResult.Busy -> getString(R.string.auth_busy)
+        AuthOperationResult.NoCredential -> getString(R.string.auth_google_no_credential)
+        AuthOperationResult.CredentialAlreadyInUse -> getString(R.string.auth_credential_conflict_message)
+        is AuthOperationResult.Failure -> when (result.cause) {
+            is AuthInputException -> getString(if (result.cause.input == AuthInputException.Input.EMAIL) R.string.auth_invalid_email else R.string.auth_password_too_short)
+            is com.google.firebase.FirebaseNetworkException, is java.io.IOException -> getString(R.string.auth_network_error)
+            else -> getString(R.string.auth_generic_error)
+        }
+        else -> ""
+    }
+
+    private fun showAuthMessage(title: Int, message: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
             .setPositiveButton(R.string.okay, null)
             .show()
     }
@@ -507,8 +715,8 @@ class MainActivity : AppCompatActivity() {
     private fun accountStatusText(state: AuthState): String = when (state) {
         AuthState.Loading -> getString(R.string.account_loading)
         AuthState.Anonymous -> getString(R.string.account_guest_active)
-        AuthState.Google -> getString(R.string.account_google_active)
-        AuthState.Email -> getString(R.string.account_email_active)
+        is AuthState.Google -> state.email?.let { getString(R.string.account_signed_in_email, it) } ?: getString(R.string.account_google_active)
+        is AuthState.Email -> state.email?.let { getString(R.string.account_signed_in_email, it) } ?: getString(R.string.account_email_active)
         AuthState.SignedOut -> getString(R.string.account_signed_out)
         is AuthState.Error -> getString(
             if (state.isNetworkError) R.string.account_network_error else R.string.account_auth_error
