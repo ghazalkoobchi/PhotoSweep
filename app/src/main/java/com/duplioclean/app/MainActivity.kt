@@ -45,6 +45,8 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.duplioclean.app.auth.AuthRepository
+import com.duplioclean.app.auth.AuthState
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Callable
@@ -124,6 +126,9 @@ class MainActivity : AppCompatActivity() {
     private var indexedFileCount = 0
     private var filesHaveBeenScanned = false
     private var fileScanPendingPermission = false
+    private lateinit var authRepository: AuthRepository
+    private var accountAuthState: AuthState = AuthState.Loading
+    private var accountStatusView: TextView? = null
 
     companion object {
         private const val STATE_SHOWING_FILES = "showing_files"
@@ -314,6 +319,11 @@ class MainActivity : AppCompatActivity() {
         footer.addView(deleteButton, LinearLayout.LayoutParams(-1, -2))
         page.addView(footer)
         setContentView(page)
+        authRepository = AuthRepository(this)
+        authRepository.start { state ->
+            accountAuthState = state
+            accountStatusView?.setText(accountStatusText(state))
+        }
         if (showingFiles) {
             categoryTabs.visibility = View.GONE
             filesSortBar.visibility = View.VISIBLE
@@ -410,19 +420,34 @@ class MainActivity : AppCompatActivity() {
         profileRow.addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)))
         val profileText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         profileText.addView(text(getString(R.string.account_title), 15, true).apply { setTextColor(ink) })
-        profileText.addView(text(getString(R.string.account_guest_label), 12, false).apply {
+        val accountStatus = text(accountStatusText(accountAuthState), 12, false).apply {
             setTextColor(supporting)
             setPadding(0, dp(3), 0, 0)
-        })
+        }
+        accountStatusView = accountStatus
+        profileText.addView(accountStatus)
+        drawer.setOnDismissListener {
+            if (accountStatusView === accountStatus) accountStatusView = null
+        }
         profileRow.addView(profileText, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         panel.addView(profileRow)
 
         val accountButton = Button(this).apply {
-            text = getString(R.string.account_google_action)
+            text = getString(
+                if (accountAuthState is AuthState.Error || accountAuthState == AuthState.SignedOut) {
+                    R.string.account_retry
+                } else {
+                    R.string.account_google_action
+                }
+            )
             styleButton(this, brandGreen, Color.WHITE)
             setOnClickListener {
-                drawer.dismiss()
-                showAccountSetupMessage()
+                if (accountAuthState is AuthState.Error || accountAuthState == AuthState.SignedOut) {
+                    authRepository.retry()
+                } else {
+                    drawer.dismiss()
+                    showAccountSetupMessage()
+                }
             }
         }
         panel.addView(accountButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
@@ -473,10 +498,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAccountSetupMessage() {
         AlertDialog.Builder(this)
-            .setTitle(R.string.account_google_title)
-            .setMessage(R.string.account_setup_required_message)
+            .setTitle(R.string.account_options_title)
+            .setMessage(R.string.account_options_message)
             .setPositiveButton(R.string.okay, null)
             .show()
+    }
+
+    private fun accountStatusText(state: AuthState): String = when (state) {
+        AuthState.Loading -> getString(R.string.account_loading)
+        AuthState.Anonymous -> getString(R.string.account_guest_active)
+        AuthState.Google -> getString(R.string.account_google_active)
+        AuthState.Email -> getString(R.string.account_email_active)
+        AuthState.SignedOut -> getString(R.string.account_signed_out)
+        is AuthState.Error -> getString(
+            if (state.isNetworkError) R.string.account_network_error else R.string.account_auth_error
+        )
     }
 
     private fun switchSection(showFiles: Boolean) {
@@ -1403,6 +1439,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::authRepository.isInitialized) authRepository.close()
         super.onDestroy()
         imagePool.shutdownNow()
     }

@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "392611404233",
+    "project_id": "duplioclean",
+    "storage_bucket": "duplioclean.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:392611404233:android:99836bea28bca92cb3b018",
+        "android_client_info": {
+          "package_name": "com.DuplioClean.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "392611404233-ncglcc400k7o6uki1ssovihl4d89smcr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBazvWKkiMryQ45HxNFEJEyLHMcME5h5o0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "392611404233-ncglcc400k7o6uki1ssovihl4d89smcr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:392611404233:android:3042e1fb36ae45b6b3b018",
+        "android_client_info": {
+          "package_name": "com.duplioclean.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "392611404233-ncglcc400k7o6uki1ssovihl4d89smcr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBazvWKkiMryQ45HxNFEJEyLHMcME5h5o0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "392611404233-ncglcc400k7o6uki1ssovihl4d89smcr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
