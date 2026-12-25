@@ -68,6 +68,7 @@
     <string name="account_retry">تلاش دوباره برای اتصال مهمان</string>
     <string name="account_avatar_description">تصویر حساب کاربری</string>
     <string name="account_signed_in_email">واردشده • %1$s</string>
+    <string name="account_profile_unavailable">همگام‌سازی نمایه در دسترس نیست؛ پاک‌سازی محلی همچنان کار می‌کند.</string>
     <string name="account_continue_google">ادامه با Google</string>
     <string name="account_sign_in_email">ورود با ایمیل</string>
     <string name="account_create_account">ساخت حساب</string>

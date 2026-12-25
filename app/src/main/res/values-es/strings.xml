@@ -68,6 +68,7 @@
     <string name="account_retry">Reintentar conexión de invitado</string>
     <string name="account_avatar_description">Perfil de la cuenta</string>
     <string name="account_signed_in_email">Sesión iniciada • %1$s</string>
+    <string name="account_profile_unavailable">No se pudo sincronizar el perfil. La limpieza local sigue disponible.</string>
     <string name="account_continue_google">Continuar con Google</string>
     <string name="account_sign_in_email">Iniciar sesión con correo</string>
     <string name="account_create_account">Crear cuenta</string>

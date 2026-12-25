@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsProfile(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validProfile(uid) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoUrl', 'accountType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'accountType', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && (data.displayName == null || (data.displayName is string && data.displayName.size() <= 200))
+        && (data.email == null || (data.email is string && data.email.size() <= 320))
+        && (data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 2048))
+        && data.accountType in ['anonymous', 'google', 'email']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if ownsProfile(uid);
+      allow list: if false;
+      allow create: if ownsProfile(uid)
+        && validProfile(uid)
+        && request.resource.data.createdAt == request.time;
+      allow update: if ownsProfile(uid)
+        && validProfile(uid)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    // Quota, subscription, and any other nested user data are server-controlled.
+    match /users/{uid}/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

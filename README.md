@@ -39,9 +39,35 @@ DuplioClean filters for recognized document types and a safe allowlist of common
 
 These permissions are sensitive and can be restricted by app stores. Google Play requires a declaration and approval when an app requests `MANAGE_EXTERNAL_STORAGE`; apps targeting Android 13+ that request `READ_MEDIA_IMAGES` must also justify why the system photo picker is insufficient. Reviewers assess whether narrower platform APIs can support the core feature, so store approval is not guaranteed. See [Google Play's All files access policy](https://support.google.com/googleplay/android-developer/answer/10467955) and [photo and video permission guidance](https://support.google.com/googleplay/android-developer/answer/16558241).
 
-## Account, quota, and purchase verification roadmap
+## Account profiles and quota roadmap
 
-Google sign-in can identify the user, but the monthly allowance must be stored and enforced by a trusted backend so reinstalling the app does not reset usage. Firebase Authentication alone does not verify store payments. Google Play, Bazaar, and Myket purchases must each be validated with the respective store's purchase data through a trusted server before a license is granted. These account and payment features are not implemented yet.
+Firebase Authentication supports guest, Google, and email accounts. Firestore stores a small profile at `users/{uid}`:
+
+| Field | Type | Purpose |
+| --- | --- | --- |
+| `uid` | string | Firebase Authentication user ID; also the document ID. |
+| `displayName` | string or `null` | Name supplied by the authentication provider. |
+| `email` | string or `null` | Email supplied by the authentication provider. |
+| `photoUrl` | string or `null` | Profile image URL supplied by the provider. |
+| `accountType` | `anonymous`, `google`, or `email` | Current Firebase authentication provider type. |
+| `createdAt` | timestamp | Server time when the profile was first created. |
+| `updatedAt` | timestamp | Server time of the latest profile change. |
+
+The app creates a profile on a user's first authenticated session and updates it when provider information changes. Linking a guest account preserves its Firebase UID and updates the same document. Passwords and authentication tokens are never written to Firestore. The rules in [`firestore.rules`](firestore.rules) let a signed-in user read and update only their own profile, preserve `createdAt`, and deny client access to nested quota and subscription data.
+
+Before profile sync can succeed, create a **Cloud Firestore database** for the Firebase project (Firebase Console → **Build → Firestore Database → Create database**) and publish the contents of `firestore.rules` from the database's **Rules** tab. Choose the production mode and a suitable database location; the published rules deliberately deny access until profile-specific requests satisfy their checks.
+
+Quota enforcement is **not implemented**. The intended future document is `users/{uid}/quota/current`:
+
+| Field | Future meaning |
+| --- | --- |
+| `plan` | `free` or `premium`. |
+| `periodStartedAt` / `periodEndsAt` | Trusted server timestamps; the first period starts at the user's first quota activation and lasts 30 days. |
+| `photoLimit` / `fileLimit` | Free plan limits: 20 photos and 10 files. Premium has no normal deletion quota. |
+| `photosDeleted` / `filesDeleted` | Successfully deleted item counts for the active period. Failed or cancelled deletions do not count. |
+| `updatedAt` | Trusted server timestamp for the latest quota update. |
+
+Android does not create or update this authoritative document. A trusted backend must enforce the limits and validate store purchases. Firebase Authentication alone does not verify payments: Google Play, Bazaar, and Myket purchases must be validated by a trusted server before a license is granted.
 
 ## Project structure
 
@@ -51,6 +77,9 @@ Google sign-in can identify the user, but the monthly allowance must be stored a
 | `DuplicateFileScanner.kt` | Eligible-file filtering, size pre-filtering, SHA-256 comparison, and duplicate-count results. |
 | `GalleryScanService.kt` | Foreground notification and progress updates for user-started scans. |
 | `AppLocale.kt` | Persisting and applying the selected app language. |
+| `auth/AuthRepository.kt` and `auth/AuthState.kt` | Firebase Authentication state and sign-in operations. |
+| `profile/UserProfileRepository.kt` and `profile/UserProfile.kt` | Idempotent synchronization of public account profile fields with Firestore. |
+| `firestore.rules` | Owner-only profile access and server-only nested data. |
 | `app/src/main/res/values*/strings.xml` | Localized UI strings for Persian, English, and Spanish. |
 | `.github/workflows/build-apk.yml` | GitHub Actions workflow for building a debug APK. |
 

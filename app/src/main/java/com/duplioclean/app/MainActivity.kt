@@ -51,6 +51,9 @@ import com.duplioclean.app.auth.AuthRepository
 import com.duplioclean.app.auth.AuthOperationResult
 import com.duplioclean.app.auth.AuthInputException
 import com.duplioclean.app.auth.AuthState
+import com.duplioclean.app.profile.ProfileSyncResult
+import com.duplioclean.app.profile.UserProfile
+import com.duplioclean.app.profile.UserProfileRepository
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Callable
@@ -131,8 +134,14 @@ class MainActivity : AppCompatActivity() {
     private var filesHaveBeenScanned = false
     private var fileScanPendingPermission = false
     private lateinit var authRepository: AuthRepository
+    private lateinit var userProfileRepository: UserProfileRepository
     private var accountAuthState: AuthState = AuthState.Loading
+    private var accountProfile: UserProfile? = null
     private var accountStatusView: TextView? = null
+    private var accountNameView: TextView? = null
+    private var accountEmailView: TextView? = null
+    private var accountProfileErrorView: TextView? = null
+    private var profileSyncGeneration = 0
 
     companion object {
         private const val STATE_SHOWING_FILES = "showing_files"
@@ -323,10 +332,12 @@ class MainActivity : AppCompatActivity() {
         footer.addView(deleteButton, LinearLayout.LayoutParams(-1, -2))
         page.addView(footer)
         setContentView(page)
+        userProfileRepository = UserProfileRepository(this)
         authRepository = AuthRepository(this)
         authRepository.start { state ->
             accountAuthState = state
             accountStatusView?.setText(accountStatusText(state))
+            synchronizeAccountProfile()
         }
         if (showingFiles) {
             categoryTabs.visibility = View.GONE
@@ -424,14 +435,37 @@ class MainActivity : AppCompatActivity() {
         profileRow.addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)))
         val profileText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         profileText.addView(text(getString(R.string.account_title), 15, true).apply { setTextColor(ink) })
+        val accountName = text("", 13, true).apply {
+            setTextColor(ink)
+            setPadding(0, dp(3), 0, 0)
+        }
+        accountNameView = accountName
+        profileText.addView(accountName)
+        val accountEmail = text("", 12, false).apply {
+            setTextColor(supporting)
+            setPadding(0, dp(2), 0, 0)
+        }
+        accountEmailView = accountEmail
+        profileText.addView(accountEmail)
         val accountStatus = text(accountStatusText(accountAuthState), 12, false).apply {
             setTextColor(supporting)
             setPadding(0, dp(3), 0, 0)
         }
         accountStatusView = accountStatus
         profileText.addView(accountStatus)
+        val profileError = text(getString(R.string.account_profile_unavailable), 11, false).apply {
+            setTextColor(supporting)
+            setPadding(0, dp(3), 0, 0)
+            visibility = View.GONE
+        }
+        accountProfileErrorView = profileError
+        profileText.addView(profileError)
+        renderAccountProfile()
         drawer.setOnDismissListener {
             if (accountStatusView === accountStatus) accountStatusView = null
+            if (accountNameView === accountName) accountNameView = null
+            if (accountEmailView === accountEmail) accountEmailView = null
+            if (accountProfileErrorView === profileError) accountProfileErrorView = null
         }
         profileRow.addView(profileText, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         panel.addView(profileRow)
@@ -721,6 +755,53 @@ class MainActivity : AppCompatActivity() {
         is AuthState.Error -> getString(
             if (state.isNetworkError) R.string.account_network_error else R.string.account_auth_error
         )
+    }
+
+    private fun synchronizeAccountProfile() {
+        if (!::userProfileRepository.isInitialized) return
+        val generation = ++profileSyncGeneration
+        val userId = userProfileRepository.currentUserId
+        if (userId == null) {
+            accountProfile = null
+            accountProfileErrorView?.visibility = View.GONE
+            renderAccountProfile()
+            return
+        }
+        if (accountProfile?.uid != userId) accountProfile = null
+        accountProfileErrorView?.visibility = View.GONE
+        renderAccountProfile()
+        userProfileRepository.synchronizeCurrentUser { result ->
+            if (isFinishing || isDestroyed || generation != profileSyncGeneration) return@synchronizeCurrentUser
+            when (result) {
+                is ProfileSyncResult.Success -> {
+                    if (result.profile.uid == userProfileRepository.currentUserId) {
+                        accountProfile = result.profile
+                        accountProfileErrorView?.visibility = View.GONE
+                        renderAccountProfile()
+                    }
+                }
+                is ProfileSyncResult.Failure -> {
+                    accountProfileErrorView?.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun renderAccountProfile() {
+        val displayName = accountProfile?.displayName.orEmpty()
+        val profileEmail = accountProfile?.email ?: when (val state = accountAuthState) {
+            is AuthState.Google -> state.email
+            is AuthState.Email -> state.email
+            else -> null
+        }
+        accountNameView?.apply {
+            text = displayName
+            visibility = if (displayName.isBlank()) View.GONE else View.VISIBLE
+        }
+        accountEmailView?.apply {
+            text = profileEmail.orEmpty()
+            visibility = if (profileEmail.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
     }
 
     private fun switchSection(showFiles: Boolean) {
