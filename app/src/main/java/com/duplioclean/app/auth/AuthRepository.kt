@@ -196,7 +196,7 @@ class AuthRepository(context: Context) : Closeable {
                 request,
                 cancellationSignal,
                 mainExecutor,
-                object : CredentialManagerCallback<Void, ClearCredentialException> {
+                object : CredentialManagerCallback<Void?, ClearCredentialException> {
                     override fun onResult(result: Void?) = completeSignOut(firebaseAuth)
                     override fun onError(e: ClearCredentialException) = completeSignOut(firebaseAuth)
                 }
