@@ -43,6 +43,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "392611404233-u1ce628j82t6ut572336bv7ptstkuqii.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.duplioclean.app",
+            "certificate_hash": "d4a7f45ffa04fde8f3304ac4e88f7154b74ddb07"
+          }
+        },
+        {
           "client_id": "392611404233-ncglcc400k7o6uki1ssovihl4d89smcr.apps.googleusercontent.com",
           "client_type": 3
         }
